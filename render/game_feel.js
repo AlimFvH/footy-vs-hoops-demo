@@ -261,12 +261,13 @@
         const isDunking = Boolean(owner.dunk && owner.dunk.active);
         const isShooting = (owner.shotT || 0) > 0;
         const isGathering = Boolean(owner.shootCharging && (owner.shootCharge || 0) > 0.04);
-        const tether = isDunking ? 0.94 : ((isShooting || isGathering) ? 0.90 : clamp((hy - 0.34) / 0.56, 0, 1));
+        const tether = isDunking ? 0.96 : ((isShooting || isGathering) ? 0.94 : clamp((hy - 0.28) / 0.58, 0, 1));
+        const hTrack = (isDunking || isShooting || isGathering) ? tether : Math.max(0.55, tether);
+        vx = b.x + (sock.x - b.x) * (0.90 * hTrack);
+        vz = b.z + (sock.z - b.z) * (0.90 * hTrack);
         if (tether > 0.01) {
-          vx = b.x + (sock.x - b.x) * (0.86 * tether);
-          vz = b.z + (sock.z - b.z) * (0.86 * tether);
-          const palmBallY = Math.max(br, isGathering ? (sock.y + br * 0.28) : (sock.y - br * 0.86));
-          const targetY = (isDunking || isGathering) ? palmBallY : (b.y + (palmBallY - b.y) * (0.78 * tether));
+          const palmBallY = Math.max(br, isGathering ? (sock.y + br * 0.22) : (sock.y - br * 0.84));
+          const targetY = (isDunking || isGathering) ? palmBallY : (b.y + (palmBallY - b.y) * (0.82 * tether));
           vy = Math.max(br, targetY);
         }
         if (hy < 0.14 && !isDunking && !isGathering) {
