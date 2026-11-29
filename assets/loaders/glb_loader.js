@@ -447,8 +447,8 @@
 
       if (targetIdx !== -1 && (this.activeAnimIndex !== targetIdx || resetOnSame)) {
         if (blendDur > 0.005 && this.activeAnimIndex >= 0 && this.animations[this.activeAnimIndex]) {
-          // If interrupting an active crossfade, freeze current live blended pose as bridge
-          if (this._blendDuration > 0 && this._blendElapsed < this._blendDuration) {
+          // If interrupting early in an active crossfade, freeze current live blended pose as bridge; otherwise continue cleanly from current incoming clip
+          if (this._blendDuration > 0 && this._blendElapsed < this._blendDuration * 0.45) {
             this._redirectFreezeBuf = this._capturePose();
           } else {
             this._redirectFreezeBuf = null;

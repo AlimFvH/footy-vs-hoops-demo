@@ -230,7 +230,7 @@
     if (typeof CharactersGLB !== "undefined" && !CharactersGLB.enabled) return;
     const loader = getLoader();
     if (!loader || !loader.loadGLB) return;
-    const urls = ['/assets/characters/footy10.glb?v=12.1.0-release', '/assets/characters/hoops23.glb?v=12.1.0-release', '/assets/characters/keeper1.glb?v=12.1.0-release'];
+    const urls = ['/assets/characters/footy10.glb?v=13.0.0-release', '/assets/characters/hoops23.glb?v=13.0.0-release', '/assets/characters/keeper1.glb?v=13.0.0-release'];
     urls.forEach(url => {
       if (!modelCache.has(url)) {
         modelCache.set(url, loader.loadGLB(url).catch(e => {
@@ -1537,12 +1537,28 @@
       const nextIsOneShot = /Kick|Shot(?!Gather)|Dunk|Slide|Dive|Jump|Steal|Hit|Roll|Punch/i.test(targetClip);
       if (this.currentAnim !== targetClip || forceRestart) {
         const prevWasAction = /Kick|Shot|Dunk|Slide|Dive|Steal|Celeb|Hit|Roll|Punch/i.test(this.currentAnim || '');
+        const LOCO_PHASE_CYCLES = new Set([
+          'Walk', 'Run', 'Run_Back', 'Anim_EA_SprintDrive', 'Anim_EA_DribbleRun', 'Anim_2K_DribbleRun', 'Anim_2K_DribbleRun_L'
+        ]);
         const blend = (typeof blendDuration === 'number')
           ? blendDuration
-          : (nextIsOneShot ? 0.055 : (prevWasAction ? 0.24 : 0.14));
+          : (nextIsOneShot ? 0.022 : (prevWasAction ? 0.16 : 0.11));
+
+        let resolvedStartTime = startTime;
+        if (resolvedStartTime === undefined && !nextIsOneShot && !forceRestart && LOCO_PHASE_CYCLES.has(this.currentAnim) && LOCO_PHASE_CYCLES.has(targetClip) && this.model.animations) {
+          const oldLow = String(this.currentAnim).toLowerCase();
+          const newLow = String(targetClip).toLowerCase();
+          const oldClip = this.model.animations.find(an => an.name && an.name.toLowerCase() === oldLow);
+          const newClip = this.model.animations.find(an => an.name && an.name.toLowerCase() === newLow);
+          const oldDur = oldClip && oldClip.duration ? oldClip.duration : 0.56;
+          const newDur = newClip && newClip.duration ? newClip.duration : 0.56;
+          const uPhase = ((((this.model.playbackTime || 0) % oldDur) + oldDur) % oldDur) / oldDur;
+          resolvedStartTime = uPhase * newDur;
+        }
+
         this.currentAnim = targetClip;
         const animOpts = { blendDuration: blend, restart: Boolean(nextIsOneShot || forceRestart), loop: !nextIsOneShot };
-        if (typeof startTime === 'number') animOpts.startTime = startTime;
+        if (typeof resolvedStartTime === 'number') animOpts.startTime = resolvedStartTime;
         this.model.setAnimation(targetClip, animOpts);
       }
     }
@@ -1621,10 +1637,11 @@
       while (dy < -Math.PI) dy += Math.PI * 2;
 
       // Angular deadband: eliminate small floating point jitter while turning snappily
-      if (Math.abs(dy) < 0.025) {
+      const hasImmediateAction = (a.shotT > 0 || a.kickT > 0 || a.jumpT > 0 || a.diveT > 0 || (a.dunk && a.dunk.active) || (a.tackle && a.tackle.phase === 'lunge'));
+      if (Math.abs(dy) < 0.020) {
         dy = 0;
       }
-      this.yaw += dy * Math.min(1, dt * 13.5);
+      this.yaw += dy * Math.min(1, dt * (hasImmediateAction ? 28.0 : 18.5));
 
       // Clean turn banking + dynamic acceleration lean (forward drive when accelerating, upright brake)
       const prevSpeed = this._prevSpeed !== undefined ? this._prevSpeed : speed;
@@ -1680,11 +1697,21 @@
 
       const stunLeft = a.stunT || a.stun || 0;
 
-      // Track clean action entry edges for variant clip variety, guaranteed one-shot restart & natural follow-through linger
+      // Track clean action entry edges (plus rapid re-trigger timer jumps) for instant zero-lag response
       const curActionTag = (isBasketballMode
         ? (a.dunk && a.dunk.active ? 'dunk' : a.shotT > 0 ? 'shot' : a.kickT > 0 ? 'pass' : a.jumpT > 0 ? 'blockjump' : (a.tackle && (a.tackle.phase === 'lunge' || a.tackle.phase === 'charge' || a.tackle.phase === 'charging')) ? 'steal' : a.celebrateT > 0 ? 'celeb' : stunLeft > 0.08 ? 'hit' : 'none')
         : (a.role === 'keeper' && a.diveT > 0 ? 'dive' : a.role === 'keeper' && a.jumpT > 0 ? 'kjump' : a.shotT > 0 ? 'fshot' : a.kickT > 0 ? 'fkick' : (a.tackle && (a.tackle.phase === 'lunge' || a.tackle.phase === 'charge' || a.tackle.phase === 'charging')) ? ((a.tackle.power || 0) > 0.15 ? 'slide' : 'fsteal') : a.celebrateT > 0 ? 'celeb' : stunLeft > 0.08 ? 'hit' : 'none'));
-      const enteringNewAction = (curActionTag !== 'none' && curActionTag !== this._lastActionTag);
+      const timerReTriggered = (
+        (a.shotT || 0) > (this._prevShotT || 0) + 0.08 ||
+        (a.kickT || 0) > (this._prevKickT || 0) + 0.08 ||
+        (a.jumpT || 0) > (this._prevJumpT || 0) + 0.08 ||
+        (a.diveT || 0) > (this._prevDiveT || 0) + 0.08
+      );
+      this._prevShotT = a.shotT || 0;
+      this._prevKickT = a.kickT || 0;
+      this._prevJumpT = a.jumpT || 0;
+      this._prevDiveT = a.diveT || 0;
+      const enteringNewAction = (curActionTag !== 'none' && (curActionTag !== this._lastActionTag || timerReTriggered));
       if (enteringNewAction) {
         this._activeVariantClip = this._cycleVariant(curActionTag, ({
           dunk: ['Anim_2K_SlamDunk', 'Anim_Dunk_V1'],
@@ -1705,12 +1732,12 @@
         this._lingerTag = curActionTag;
         this._lingerTimer = 0;
       }
-      // Begin follow-through linger ON ACTION EXIT so one-shots finish naturally unless player sprints away
+      // Begin follow-through linger ON ACTION EXIT when stationary; release immediately into Sprint/Run when moving!
       if (curActionTag === 'none' && this._lastActionTag && this._lastActionTag !== 'none' && this._lastActionTag !== 'celeb' && this._lastActionTag !== 'hit') {
-        this._lingerTimer = 0.22;
+        this._lingerTimer = (speed > 2.2) ? 0 : 0.16;
       }
       if (curActionTag === 'none' && this._lingerTimer > 0) {
-        this._lingerTimer = (speed > 4.6) ? 0 : Math.max(0, this._lingerTimer - dt);
+        this._lingerTimer = (speed > 2.2) ? 0 : Math.max(0, this._lingerTimer - dt);
       }
       this._lastActionTag = curActionTag;
 
@@ -1743,53 +1770,53 @@
           targetRoll = corneringLean * 0.5;
           bio.action = 'dunk';
           const cName = this._activeVariantClip || 'Anim_2K_SlamDunk';
-          this.setAnimation(cName, syncRate(dk.dur || 0.66, 1.02, cName), 0.05, undefined, enteringNewAction);
+          this.setAnimation(cName, syncRate(dk.dur || 0.65, 1.02, cName), 0.025, 0.02, enteringNewAction);
         }
-        // 2. Jump Shot Release (Crisp rise + overhead crown release!)
+        // 2. Jump Shot Release (Instant rise & overhead crown release — zero takeoff delay!)
         else if (a.shotT > 0) {
           targetLift = 0.0;
           targetPitch = 0.0;
           bio.action = 'shot';
           const cName = this._activeVariantClip || 'Anim_2K_JumpShot';
-          this.setAnimation(cName, syncRate(0.58, 1.04, cName), 0.045, wasCharging ? 0.095 : 0.04, enteringNewAction);
+          this.setAnimation(cName, syncRate(0.56, 1.04, cName), 0.022, wasCharging ? 0.065 : 0.105, enteringNewAction);
         }
-        // 2b. Defensive Block / Contest Leap (High Overhead Swat — NO fake shot release!)
+        // 2b. Defensive Block / Contest Leap (High Overhead Swat — immediate leap!)
         else if (a.jumpT > 0) {
           const jp = Math.min(1, Math.max(0, 1 - a.jumpT / 0.52));
           targetLift = Math.sin(jp * Math.PI) * 0.10;
           targetPitch = 0.0;
           bio.action = 'blockjump';
-          this.setAnimation('Anim_2K_BlockJump', syncRate(0.52, 1.06, 'Anim_2K_BlockJump'), 0.045, undefined, enteringNewAction);
+          this.setAnimation('Anim_2K_BlockJump', syncRate(0.50, 1.06, 'Anim_2K_BlockJump'), 0.018, 0.025, enteringNewAction);
         }
         // 2c. Live Space-Hold Gather Pocket Anticipation
         else if (isChargingShot) {
           targetPitch = 0.04;
           bio.action = 'gather';
           bio.charge = Math.min(1, a.shootCharge || 0);
-          this.setAnimation('Anim_2K_ShotGather', 1.0, 0.08);
+          this.setAnimation('Anim_2K_ShotGather', 1.0, 0.06);
         }
-        // 3. Passing in Basketball (Chest pass / push pass - NO KICKING!)
+        // 3. Passing in Basketball (Chest pass / push pass - instantaneous snap!)
         else if (a.kickT > 0) {
           targetPitch = 0.04;
           bio.action = 'pass';
-          this.setAnimation('Anim_Shot_V1', syncRate(0.38, 1.04, 'Anim_Shot_V1'), 0.045, 0.055, enteringNewAction);
+          this.setAnimation('Anim_Shot_V1', syncRate(0.34, 1.05, 'Anim_Shot_V1'), 0.018, 0.05, enteringNewAction);
         }
         // 4. Interception Lunge / Hand Steal
         else if (a.tackle && (a.tackle.phase === 'lunge' || a.tackle.phase === 'charge' || a.tackle.phase === 'charging')) {
           targetPitch = 0.05;
           bio.action = 'steal';
           const cName = this._activeVariantClip || 'Anim_2K_Steal';
-          this.setAnimation(cName, syncRate(0.40, 1.04, cName), 0.045, 0.04, enteringNewAction);
+          this.setAnimation(cName, syncRate(0.28, 1.12, cName), 0.018, 0.03, enteringNewAction);
         }
         // 5. Smooth Follow-Through Linger right after releasing shot/dunk/pass/steal/block
         else if (this._lingerTimer > 0 && (this._lingerTag === 'shot' || this._lingerTag === 'blockjump' || this._lingerTag === 'dunk' || this._lingerTag === 'pass' || this._lingerTag === 'steal')) {
           bio.action = this._lingerTag;
-          this.setAnimation(this._lingerClip || 'Anim_2K_JumpShot', 0.96, 0.09);
+          this.setAnimation(this._lingerClip || 'Anim_2K_JumpShot', 0.98, 0.08);
         }
         // 6. Recovery / Stumble
         else if (stunLeft > 0.08) {
           bio.action = 'hit';
-          this.setAnimation(this._activeVariantClip || 'HitRecieve', 1.12, 0.08);
+          this.setAnimation(this._activeVariantClip || 'HitRecieve', 1.12, 0.06);
         }
         // 7. Celebration Emotes
         else if (a.celebrateT > 0) {
@@ -1801,16 +1828,16 @@
           bio.action = 'dribble';
           const isLeftDrib = (a.dribbleSide || 1) < 0;
           const dribPhase = (ballObj && typeof ballObj.dribblePhase === 'number') ? ballObj.dribblePhase : 0;
-          const clipDur = (this.model && this.model.getActiveClipDuration) ? (this.model.getActiveClipDuration() || 0.58) : 0.58;
+          const clipDur = (this.model && this.model.getActiveClipDuration) ? (this.model.getActiveClipDuration() || 0.56) : 0.56;
           if (speed > 0.35) {
             const targetU = (((dribPhase + Math.PI * 0.5) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
             const curU = ((this.model.playbackTime % clipDur) + clipDur) % clipDur / clipDur;
             let errU = targetU - curU;
             if (errU > 0.5) errU -= 1;
             if (errU < -0.5) errU += 1;
-            const phaseMul = Math.max(0.84, Math.min(1.18, 1.0 + errU * 1.15));
-            const sprintCadence = Math.max(0.84, Math.min(1.38, speed / 4.25)) * phaseMul;
-            this.setAnimation(isLeftDrib ? 'Anim_2K_DribbleRun_L' : 'Anim_2K_DribbleRun', sprintCadence, 0.09);
+            const phaseMul = Math.max(0.76, Math.min(1.32, 1.0 + errU * 1.45));
+            const sprintCadence = Math.max(0.84, Math.min(1.26, speed / 4.4)) * phaseMul;
+            this.setAnimation(isLeftDrib ? 'Anim_2K_DribbleRun_L' : 'Anim_2K_DribbleRun', sprintCadence, 0.075);
             targetPitch = 0.04;
           } else {
             const targetU = (((dribPhase + Math.PI * 0.5) % Math.PI) + Math.PI) % Math.PI / Math.PI;
@@ -1818,8 +1845,8 @@
             let errU = targetU - curU;
             if (errU > 0.5) errU -= 1;
             if (errU < -0.5) errU += 1;
-            const phaseMul = Math.max(0.84, Math.min(1.18, 1.0 + errU * 1.15));
-            this.setAnimation(isLeftDrib ? 'Anim_2K_DribbleIdle_L' : 'Anim_2K_DribbleIdle', phaseMul, 0.12);
+            const phaseMul = Math.max(0.80, Math.min(1.24, 1.0 + errU * 1.35));
+            this.setAnimation(isLeftDrib ? 'Anim_2K_DribbleIdle_L' : 'Anim_2K_DribbleIdle', phaseMul, 0.10);
             targetPitch = 0.02;
           }
         }
@@ -1828,7 +1855,7 @@
           const isDefendingNearBall = Boolean(ballObj && ballObj.owner && ballObj.owner !== a && ballObj.owner.team !== a.team && Math.hypot((ballObj.x || 0) - (a.x || 0), (ballObj.z || 0) - (a.z || 0)) < 6.5);
           const loco = this._pickLocomotionClip(vx, vz, speed, isDefendingNearBall);
           bio.action = (loco.clip === 'Idle' || loco.clip === 'Anim_2K_DefenseIdle') ? 'idle' : (loco.clip === 'Walk' ? 'walk' : 'run');
-          const locoBlend = bio.action === 'idle' ? 0.16 : 0.095;
+          const locoBlend = bio.action === 'idle' ? 0.14 : 0.095;
           this.setAnimation(loco.clip, loco.rate, locoBlend);
         }
       }
@@ -1836,7 +1863,7 @@
       // B. FOOTBALL (SOCCER) MATCH ACTIONS
       // ==========================================
       else {
-        // 1. Goalkeeper Dynamic Parrying Dives (True Symmetrical L/R Dives!) & Aerial Crossbar Saves
+        // 1. Goalkeeper Dynamic Parrying Dives (Instant Reflex Launch!) & Aerial Crossbar Saves
         if (a.role === 'keeper' && a.diveT > 0) {
           const diveProg = Math.max(0, Math.min(1, 1 - a.diveT / 0.54));
           const diveArc = Math.sin(diveProg * Math.PI);
@@ -1851,7 +1878,7 @@
           targetLift = (a.diveLow ? 0.02 : 0.05) * diveArc;
           targetPitch = 0.02 * diveArc;
           bio.action = 'dive';
-          this.setAnimation(diveClip, syncRate(a.diveLow ? 0.52 : 0.54, 1.06, diveClip), 0.05, undefined, enteringNewAction);
+          this.setAnimation(diveClip, syncRate(a.diveLow ? 0.50 : 0.52, 1.08, diveClip), 0.020, 0.035, enteringNewAction);
         }
         else if (a.role === 'keeper' && a.jumpT > 0) {
           const jumpProg = Math.max(0, Math.min(1, 1 - a.jumpT / 0.58));
@@ -1859,16 +1886,16 @@
           targetLift = Math.sin(jumpProg * Math.PI) * 0.12;
           targetPitch = -0.02;
           bio.action = 'kjump';
-          this.setAnimation('Anim_EA_KeeperJump', syncRate(0.54, 1.04, 'Anim_EA_KeeperJump'), 0.055, undefined, enteringNewAction);
+          this.setAnimation('Anim_EA_KeeperJump', syncRate(0.52, 1.06, 'Anim_EA_KeeperJump'), 0.018, 0.025, enteringNewAction);
         }
-        // 2. Football Power Shot vs Live Charge Coil vs Crisp Pass (Crisp windup whip!)
+        // 2. Football Power Shot vs Live Charge Coil vs Crisp Pass (Instant Impact Alignment!)
         else if (a.shotT > 0) {
           targetLift = 0.0;
           targetPitch = 0.0;
           targetRoll = 0.0;
           bio.action = 'kick';
           const cName = this._activeVariantClip || 'Anim_EA_PowerStrike';
-          this.setAnimation(cName, syncRate(0.58, 1.04, cName), 0.045, wasCharging ? 0.11 : 0.055, enteringNewAction);
+          this.setAnimation(cName, syncRate(0.52, 1.06, cName), 0.020, wasCharging ? 0.08 : 0.115, enteringNewAction);
         }
         else if (isChargingShot) {
           targetLift = 0.0;
@@ -1876,16 +1903,16 @@
           targetRoll = 0.0;
           bio.action = 'charge';
           bio.charge = Math.min(1, a.shootCharge || 0);
-          this.setAnimation('Anim_EA_StrikeCharge', 1.0, 0.085);
+          this.setAnimation('Anim_EA_StrikeCharge', 1.0, 0.065);
         }
         else if (a.kickT > 0) {
           targetLift = 0.0;
           targetPitch = 0.0;
           bio.action = 'pass';
           const cName = this._activeVariantClip || 'Kick_Right';
-          this.setAnimation(cName, syncRate(0.44, 1.04, cName), 0.045, 0.04, enteringNewAction);
+          this.setAnimation(cName, syncRate(0.38, 1.06, cName), 0.018, 0.068, enteringNewAction);
         }
-        // 3. Football Turf Slide Tackle vs Standing Poke Steal
+        // 3. Football Turf Slide Tackle vs Standing Poke Steal (Zero Lunge Lag!)
         else if (a.tackle && (a.tackle.phase === 'lunge' || a.tackle.phase === 'charge' || a.tackle.phase === 'charging')) {
           targetLift = 0.0;
           targetPitch = 0.0;
@@ -1893,17 +1920,17 @@
           const isSlide = (a.tackle.power || 0) > 0.15;
           bio.action = isSlide ? 'slide' : 'steal';
           const cName = this._activeVariantClip || (isSlide ? 'Anim_EA_SlideTackle' : 'Anim_FB_Steal');
-          this.setAnimation(cName, syncRate(isSlide ? 0.60 : 0.44, 1.04, cName), 0.045, isSlide ? 0.025 : 0.03, enteringNewAction);
+          this.setAnimation(cName, syncRate(isSlide ? 0.50 : 0.28, 1.08, cName), isSlide ? 0.022 : 0.018, isSlide ? 0.035 : 0.03, enteringNewAction);
         }
-        // 4. Smooth Follow-Through Linger after Kick / Pass / Slide / Poke / Save
+        // 4. Smooth Follow-Through Linger when stationary after Kick / Pass / Slide / Poke / Save
         else if (this._lingerTimer > 0 && (this._lingerTag === 'fshot' || this._lingerTag === 'fkick' || this._lingerTag === 'slide' || this._lingerTag === 'fsteal' || this._lingerTag === 'dive' || this._lingerTag === 'kjump')) {
           bio.action = this._lingerTag === 'fshot' ? 'kick' : (this._lingerTag === 'fkick' ? 'pass' : (this._lingerTag === 'slide' ? 'slide' : (this._lingerTag === 'fsteal' ? 'steal' : 'dive')));
-          this.setAnimation(this._lingerClip || 'Kick_Right', 0.96, 0.09);
+          this.setAnimation(this._lingerClip || 'Kick_Right', 0.98, 0.08);
         }
         // 5. Recovery / Stumble after tackle collision
         else if (stunLeft > 0.08) {
           bio.action = 'hit';
-          this.setAnimation(this._activeVariantClip || 'HitRecieve', 1.12, 0.08);
+          this.setAnimation(this._activeVariantClip || 'HitRecieve', 1.12, 0.06);
         }
         // 6. Celebration Emotes
         else if (a.celebrateT > 0) {
@@ -1917,24 +1944,24 @@
         else if (isBallCarrier && speed > 0.28) {
           bio.action = 'fdribble';
           const dribCadence = Math.max(0.84, Math.min(1.36, speed / 4.15));
-          this.setAnimation('Anim_EA_DribbleRun', dribCadence, 0.10);
+          this.setAnimation('Anim_EA_DribbleRun', dribCadence, 0.095);
           targetPitch = 0.045 * Math.min(1.0, speed / 4.2);
         }
         else if (isBallCarrier) {
           bio.action = 'fready';
-          this.setAnimation('Idle', 1.0, 0.14);
+          this.setAnimation('Idle', 1.0, 0.13);
         }
         else {
           const loco = this._pickLocomotionClip(vx, vz, speed);
           bio.action = loco.clip === 'Idle' ? 'idle' : (loco.clip === 'Walk' ? 'walk' : 'run');
-          const locoBlend = loco.clip === 'Idle' ? 0.16 : 0.11;
+          const locoBlend = loco.clip === 'Idle' ? 0.14 : 0.095;
           this.setAnimation(loco.clip, loco.rate, locoBlend);
         }
       }
       this._wasCharging = isChargingShot;
 
-      // Smooth exponential body attitude damping (zero snappy jumps between transitions)
-      const attAlpha = 1 - Math.exp(-Math.min(0.05, dt) * 20.0);
+      // Crisp responsive body attitude tracking
+      const attAlpha = 1 - Math.exp(-Math.min(0.05, dt) * 26.0);
       this.roll += (targetRoll - this.roll) * attAlpha;
       this.pitch += (targetPitch - this.pitch) * attAlpha;
       this.elevationLift += (targetLift - this.elevationLift) * attAlpha;
@@ -2199,7 +2226,7 @@
         } else {
           // 3D GLB Mode (Scaled to prominent, heroic, easily readable stature on mobile screens)
           if (isKeeper) {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=12.1.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=13.0.0-release', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2208,7 +2235,7 @@
             });
             list.push(inst);
           } else if (charSport === 'footy') {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=12.1.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=13.0.0-release', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2217,7 +2244,7 @@
             });
             list.push(inst);
           } else {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=12.1.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=13.0.0-release', {
               scale: 2.22,
               skin: c.skin,
               isFooty: false,
@@ -2552,7 +2579,7 @@
       st.setSubject(charId || 'footy', kitId || 'footy_classic', Object.assign({ autoRotate: false, hideShadow: o.hideShadow !== false }, o));
       // Ensure GLB model & kit atlas image finishes uploading
       const loader = getLoader();
-      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=12.1.0-release' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=12.1.0-release' : '/assets/characters/footy10.glb?v=12.1.0-release');
+      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=13.0.0-release' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=13.0.0-release' : '/assets/characters/footy10.glb?v=13.0.0-release');
       if (loader && loader.loadGLB) {
         const master = await loader.loadGLB(url);
         const m = (master && master.clone) ? master.clone() : master;
@@ -2713,7 +2740,7 @@
 
         const isFooty = nextChar === 'footy';
         const isKeeper = nextChar === 'keeper';
-        const url = isKeeper ? '/assets/characters/keeper1.glb?v=12.1.0-release' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=12.1.0-release' : '/assets/characters/footy10.glb?v=12.1.0-release');
+        const url = isKeeper ? '/assets/characters/keeper1.glb?v=13.0.0-release' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=13.0.0-release' : '/assets/characters/footy10.glb?v=13.0.0-release');
 
         // Apply texture immediately if mapped
         const fakeSkin = { id: nextKit };
