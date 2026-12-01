@@ -247,7 +247,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             music_pluck_3: ['assets/audio/music/music_pluck_3.wav']
                         };
                         const AUDIO_VERSION = '6.0.0-release';
-                        const AUDIO_REVISION = '12.1.0-pro';
+                        const AUDIO_REVISION = '14.0.0-pro';
                         const decodedUrlPromises = new Map();
                         const loadDecoded = (url) => {
                             if (!decodedUrlPromises.has(url)) {
@@ -409,19 +409,19 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                     const jitter = isWhistle ? (0.99 + Math.random() * 0.02) : (0.96 + Math.random() * 0.08);
                     src.playbackRate.setValueAtTime(pitch * jitter, now);
 
-                    // Per-action broadcast RMS calibration tuned for v10.0 studio-mastered Foley WAVs
+                    // Per-action broadcast RMS calibration tuned for v8.0 onset-zeroed studio foley WAVs
                     const gainMap = {
-                        whistle: 0.44, whistleStart: 0.44, whistleEnd: 0.46, whistleRestart: 0.42, buzzer: 0.56,
-                        step: 0.38, step_court: 0.36, squeak: 0.30, tackle: 0.88, swish: 0.96,
-                        steal: 0.88, steal_swoosh: 0.62, save: 0.96,
-                        dribble: 0.64, dribble_court: 0.88, bounce: 0.84, bounce_footy: 0.76,
-                        pass: 0.84, pass_hoops: 0.80, kick: 1.00, shot: 1.00, shot_hoops: 0.90, dunk: 1.00,
-                        rim: 0.84, board: 0.84, post: 0.90, crowd: 0.74,
-                        goal: 0.90, score: 0.88, win: 0.88, celebration: 0.88
+                        whistle: 0.62, whistleStart: 0.62, whistleEnd: 0.66, whistleRestart: 0.58, buzzer: 0.68,
+                        step: 0.64, step_court: 0.60, squeak: 0.54, tackle: 0.92, swish: 0.98,
+                        steal: 0.92, steal_swoosh: 0.68, save: 0.96,
+                        dribble: 0.72, dribble_court: 0.90, bounce: 0.88, bounce_footy: 0.80,
+                        pass: 0.88, pass_hoops: 0.86, kick: 1.00, shot: 1.00, shot_hoops: 0.92, dunk: 1.00,
+                        rim: 0.88, board: 0.88, post: 0.94, crowd: 0.78,
+                        goal: 0.92, score: 0.90, win: 0.90, celebration: 0.90
                     };
-                    // Transparent high-definition rounding on whistles/squeaks while keeping leather, nylon net, and rim wide open
+                    // Smooth warmth ceiling on whistles & sneaker squeaks so nothing ever pierces ears
                     const lpFreqMap = {
-                        whistle: 10600, whistleStart: 10600, whistleEnd: 10600, whistleRestart: 10600, buzzer: 10800, squeak: 9200, steal_swoosh: 8200
+                        whistle: 6400, whistleStart: 6400, whistleEnd: 6400, whistleRestart: 6400, buzzer: 5200, squeak: 5600, steal_swoosh: 5400
                     };
                     const sGain = c.createGain();
                     const gVal = v * (gainMap[name] !== undefined ? gainMap[name] : 0.86);

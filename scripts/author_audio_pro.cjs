@@ -1,14 +1,16 @@
 'use strict';
 
 /**
- * FOOTY vs HOOPS — Zero-Legacy Studio Physics & Acoustic Sound Engine
+ * FOOTY vs HOOPS — Broadcast Acoustic Foley & Studio Music Authoring Pipeline (v8.0 Offline Studio)
  *
- * Authors clean 44.1kHz Stereo WAV assets completely from scratch using
- * physical modal synthesis, spherical bladder decompression curves, nylon
- * net traversal modeling, stick-slip court rubber friction, and diffused
- * 4-channel Householder FDN arena acoustics.
- *
- * Uses ONLY verified clean field crowd/whistle/buzzer recordings for vocal/brass texture.
+ * Engineered completely cleanly:
+ *  1. Decodes verified real field sports MP3 recordings in Chromium OfflineAudioContext (44.1kHz Stereo).
+ *  2. Auto-detects exact acoustic transient onset per source sample & strips 100-330ms dead leading silence
+ *     down to a 2ms click-free attack ramp -> ZERO lag between character action and audio impact.
+ *  3. Drops corrupted/piercing raw stems (17.7kHz metal grill, 7.8kHz grass hiss, duplicate ball_hit whistle)
+ *     and combines clean field foley with exact physical modal acoustics & RBJ biquad warmth filtering.
+ *  4. Synthesizes rich Neo-Soul Fender Rhodes Mk I, Moog Bass & soft silky drums (16 loops/stems).
+ *  5. Masters every file to calibrated Active-RMS targets with transparent soft ceiling protection (0 clips).
  */
 
 const fs = require('fs');
@@ -22,24 +24,51 @@ const RAW_SFX = path.join(ROOT, 'scratch', 'raw_sports_sfx');
 const RAW_AUD = path.join(ROOT, 'scratch', 'raw_audio');
 const AUDIO_DIR = path.join(ROOT, 'assets', 'audio');
 const VAR_DIR = path.join(AUDIO_DIR, 'variants');
-const MUSIC_DIR = path.join(AUDIO_DIR, 'music');
+const MUS_DIR = path.join(AUDIO_DIR, 'music');
+
 fs.mkdirSync(AUDIO_DIR, { recursive: true });
 fs.mkdirSync(VAR_DIR, { recursive: true });
-fs.mkdirSync(MUSIC_DIR, { recursive: true });
+fs.mkdirSync(MUS_DIR, { recursive: true });
 
-const CHROME_X86 = 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe';
-const CHROME_STD = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const EDGE_PATH = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const EXE = fs.existsSync(CHROME_X86) ? CHROME_X86 : (fs.existsSync(CHROME_STD) ? CHROME_STD : EDGE_PATH);
+const CHROME_CANDS = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+];
+const EXE = CHROME_CANDS.find(p => fs.existsSync(p));
+if (!EXE) throw new Error('Chrome/Edge executable not found');
 
 const PORT = 8796;
 const CDP_PORT = 9256;
 
-// ONLY genuine clean arena crowds, referee pea whistles & NBA shot buzzer! Zero dirty stock thuds!
-const FIELD_STEMS = {
+// Verified, clean, non-corrupted raw sports foley files
+const SOURCE_FILES = {
+  soccer_kick_power: path.join(RAW_SFX, 'soccer_kick_power.mp3'),
+  soccer_quick_kick: path.join(RAW_SFX, 'soccer_quick_kick.mp3'),
+  soccer_ball_hit: path.join(RAW_SFX, 'soccer_ball_hit.mp3'),
+  bball_dunk_hard: path.join(RAW_SFX, 'bball_dunk_hard.mp3'),
+  bball_rim_1: path.join(RAW_SFX, 'bball_rim_1.mp3'),
+  bball_net_swish: path.join(RAW_SFX, 'bball_net_swish.mp3'),
+  bball_bounce: path.join(RAW_SFX, 'bball_bounce.mp3'),
+  bball_bounce_2: path.join(RAW_SFX, 'bball_bounce_2.mp3'),
+  bball_ground_hit: path.join(RAW_SFX, 'bball_ground_hit.mp3'),
+  bball_hand_catch: path.join(RAW_SFX, 'bball_hand_catch.mp3'),
+  bball_hit_court: path.join(RAW_SFX, 'bball_hit_court.mp3'),
+  bball_poke_hit: path.join(RAW_SFX, 'bball_poke_hit.mp3'),
+  bball_buzzer: path.join(RAW_SFX, 'bball_buzzer.mp3'),
+  grass_slide_4: path.join(RAW_SFX, 'grass_slide_4.mp3'),
+  grass_slide_1: path.join(RAW_SFX, 'grass_slide_1.mp3'),
+  court_squeak: path.join(RAW_SFX, 'court_squeak.mp3'),
+  rubber_squeak: path.join(RAW_AUD, 'rubber_squeak.mp3'),
+  fast_swoosh: path.join(RAW_SFX, 'fast_swoosh.mp3'),
+  glove_punch: path.join(RAW_AUD, 'glove_punch.mp3'),
+  body_punch_quick: path.join(RAW_SFX, 'body_punch_quick.mp3'),
+  punch_impact_strong: path.join(RAW_SFX, 'punch_impact_strong.mp3'),
+  sand_body_fall: path.join(RAW_SFX, 'sand_body_fall.mp3'),
+  metal_hit: path.join(RAW_AUD, 'metal_hit.mp3'),
+  metal_hammer_hit: path.join(RAW_SFX, 'metal_hammer_hit.mp3'),
   referee_police_whistle: path.join(RAW_SFX, 'referee_police_whistle.mp3'),
   referee_whistle_loud: path.join(RAW_SFX, 'referee_whistle_loud.mp3'),
-  bball_buzzer: path.join(RAW_SFX, 'bball_buzzer.mp3'),
   stadium_crowd_roar: path.join(RAW_SFX, 'stadium_crowd_roar.mp3'),
   stadium_applause: path.join(RAW_SFX, 'stadium_applause.mp3'),
   crowd_stadium_yell: path.join(RAW_SFX, 'crowd_stadium_yell.mp3'),
@@ -47,585 +76,623 @@ const FIELD_STEMS = {
 };
 
 const RECIPES = [
-  // 1. FOOTBALL POWER STRIKE (Physical Spherical Leather Bladder + Turf Bounce + Open Stadium)
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['kick_power_strike.wav', 'variants/kick_v1.wav'] : [`variants/kick_v${idx}.wav`],
-    dur: 0.36, norm: 0.85, sat: 1.04, room: 0.13, roomType: 'stadium', stereoWide: true,
-    boxDip: -3.2, presence: 4.2, airShelf: 2.0, subHp: 74, lp: 13000,
-    synth: { kind: 'footy_strike', pitch: [1.0, 1.03, 0.96, 1.05, 0.98, 1.02][idx], power: 1.0, seed: 101 + idx * 17 },
-  }))),
+  // =========================================================================
+  // 1. FOOTBALL KICKS & PASSES (Zero-Latency Leather Crack + Deep Sphere Thump)
+  // =========================================================================
+  {
+    files: ['kick_power_strike.wav', 'variants/kick_v1.wav'],
+    dur: 0.40, targetDb: -14.2, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 5400,
+    layers: [
+      { key: 'soccer_kick_power', gain: 1.15, rate: 1.00, hp: 58, lp: 4600, trimStart: 'onset', maxDur: 0.34 },
+      { key: 'soccer_ball_hit', gain: 0.85, rate: 1.04, hp: 95, lp: 3400, trimStart: 'onset', maxDur: 0.28 },
+      { key: 'bball_hand_catch', gain: 1.05, rate: 0.96, hp: 380, lp: 3800, trimStart: 'onset', maxDur: 0.085 },
+    ],
+    modal: { kind: 'football_strike', pitch: 1.00, gain: 0.95 },
+  },
+  {
+    files: ['variants/kick_v2.wav'],
+    dur: 0.42, targetDb: -14.2, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 5400,
+    layers: [
+      { key: 'soccer_kick_power', gain: 1.18, rate: 0.95, hp: 58, lp: 4500, trimStart: 'onset', maxDur: 0.36 },
+      { key: 'soccer_ball_hit', gain: 0.85, rate: 0.98, hp: 95, lp: 3400, trimStart: 'onset', maxDur: 0.28 },
+      { key: 'bball_hand_catch', gain: 1.00, rate: 0.92, hp: 360, lp: 3700, trimStart: 'onset', maxDur: 0.085 },
+    ],
+    modal: { kind: 'football_strike', pitch: 0.94, gain: 0.96 },
+  },
+  {
+    files: ['variants/kick_v3.wav'],
+    dur: 0.38, targetDb: -14.2, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 5600,
+    layers: [
+      { key: 'soccer_kick_power', gain: 1.12, rate: 1.06, hp: 60, lp: 4600, trimStart: 'onset', maxDur: 0.33 },
+      { key: 'soccer_quick_kick', gain: 0.88, rate: 1.02, hp: 140, lp: 4600, trimStart: 'onset', maxDur: 0.15 },
+      { key: 'bball_hand_catch', gain: 1.00, rate: 1.02, hp: 400, lp: 3900, trimStart: 'onset', maxDur: 0.085 },
+    ],
+    modal: { kind: 'football_strike', pitch: 1.05, gain: 0.92 },
+  },
+  {
+    files: ['variants/kick_v4.wav'],
+    dur: 0.40, targetDb: -14.2, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 5400,
+    layers: [
+      { key: 'soccer_ball_hit', gain: 1.10, rate: 1.02, hp: 58, lp: 4200, trimStart: 'onset', maxDur: 0.32 },
+      { key: 'soccer_kick_power', gain: 1.05, rate: 0.98, hp: 65, lp: 4200, trimStart: 'onset', maxDur: 0.32 },
+      { key: 'bball_hand_catch', gain: 0.98, rate: 0.98, hp: 360, lp: 3700, trimStart: 'onset', maxDur: 0.085 },
+    ],
+    modal: { kind: 'football_strike', pitch: 0.98, gain: 0.94 },
+  },
+  {
+    files: ['variants/kick_v5.wav'],
+    dur: 0.40, targetDb: -14.2, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 5600,
+    layers: [
+      { key: 'soccer_kick_power', gain: 1.16, rate: 1.03, hp: 58, lp: 4800, trimStart: 'onset', maxDur: 0.33 },
+      { key: 'soccer_quick_kick', gain: 0.85, rate: 1.08, hp: 180, lp: 4800, trimStart: 'onset', maxDur: 0.14 },
+      { key: 'bball_hand_catch', gain: 1.02, rate: 1.04, hp: 380, lp: 3800, trimStart: 'onset', maxDur: 0.085 },
+    ],
+    modal: { kind: 'football_strike', pitch: 1.03, gain: 0.90 },
+  },
 
-  // 2. FOOTBALL CRISP INSTEP PASS (Tight Quick Push Pass)
-  ...([0, 1, 2, 3].map(idx => ({
-    files: idx === 0 ? ['pass_footy.wav', 'variants/pass_footy_v1.wav'] : [`variants/pass_footy_v${idx}.wav`],
-    dur: 0.21, norm: 0.82, sat: 1.03, room: 0.08, roomType: 'stadium', stereoWide: true,
-    boxDip: -2.8, presence: 4.0, airShelf: 1.8, subHp: 94, lp: 12600,
-    synth: { kind: 'footy_pass', pitch: [1.0, 1.04, 0.96, 1.07][idx], seed: 201 + idx * 13 },
-  }))),
+  // Crisp Football Pass (Snappy In-Step Thump)
+  ...[0, 1, 2, 3].map((vi) => {
+    const rates = [1.00, 0.95, 1.05, 1.09];
+    const targetFiles = vi === 0 ? ['pass_footy.wav'] : [`variants/pass_footy_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.21, targetDb: -15.5, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.03, roomType: 'stadium', lpCut: 5000,
+      layers: [
+        { key: 'soccer_quick_kick', gain: 1.12, rate: rates[vi], hp: 62, lp: 4400, trimStart: 'onset', maxDur: 0.18 },
+        { key: 'bball_hand_catch', gain: 0.78, rate: rates[vi] * 1.08, hp: 340, lp: 3800, trimStart: 'onset', maxDur: 0.075 },
+      ],
+      modal: { kind: 'football_pass', pitch: rates[vi], gain: 0.85 },
+    };
+  }),
 
-  // 3. FOOTBALL GRASS BOUNCE (Soft Earth Cushion + Buoyant Bladder Pulse)
-  ...([0, 1, 2].map(idx => ({
-    files: idx === 0 ? ['bounce_footy.wav'] : [`variants/bounce_footy_v${idx}.wav`],
-    dur: 0.22, norm: 0.78, sat: 1.02, room: 0.08, roomType: 'stadium',
-    boxDip: -2.6, presence: 3.6, airShelf: 1.8, subHp: 88, lp: 11200,
-    synth: { kind: 'footy_bounce', pitch: [1.0, 1.05, 0.94][idx], seed: 261 + idx * 11 },
-  }))),
+  // Soft Grass Bounce
+  ...[0, 1, 2].map((vi) => {
+    const rates = [1.00, 0.94, 1.07];
+    const targetFiles = vi === 0 ? ['bounce_footy.wav'] : [`variants/bounce_footy_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.18, targetDb: -16.8, peakTarget: 0.78, ceil: 0.86, isTransient: true, room: 0.02, roomType: 'stadium', lpCut: 3400,
+      layers: [
+        { key: 'soccer_ball_hit', gain: 1.05, rate: rates[vi], hp: 58, lp: 2400, trimStart: 'onset', maxDur: 0.16 },
+      ],
+      modal: { kind: 'football_bounce', pitch: rates[vi], gain: 0.65 },
+    };
+  }),
 
-  // 4. BASKETBALL HARDWOOD DRIBBLE & FLOOR BOUNCE (Pebbled Composite Air Ping + Hollow Maple Panel)
-  ...([0, 1, 2].map(idx => ({
-    files: idx === 0 ? ['dribble.wav', 'ball_bounce.wav'] : (idx === 1 ? ['variants/dribble_v1.wav'] : ['variants/dribble_v2.wav']),
-    dur: 0.24, norm: 0.79, sat: 1.03, room: 0.14, roomType: 'arena', stereoWide: true,
-    boxDip: -2.6, presence: 3.2, airShelf: 1.6, subHp: 68, lp: 12800,
-    synth: { kind: 'hoops_bounce', pitch: [1.0, 1.04, 0.96][idx], seed: 301 + idx * 19 },
-  }))),
+  // =========================================================================
+  // 2. TURF SLIDE TACKLES & GOALKEEPER SAVES (Warm Grass Shear, Zero Fizz)
+  // =========================================================================
+  ...[0, 1, 2, 3, 4, 5].map((vi) => {
+    const rates = [1.00, 0.94, 1.06, 0.90, 1.03, 0.97];
+    const targetFiles = vi === 0 ? ['slide_tackle.wav'] : [`variants/slide_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.50, targetDb: -16.2, peakTarget: 0.84, ceil: 0.88, room: 0.04, roomType: 'stadium', lpCut: 3800,
+      layers: [
+        { key: 'body_punch_quick', gain: 0.88, rate: rates[vi], hp: 52, lp: 720, trimStart: 'onset', maxDur: 0.14 },
+        { key: 'grass_slide_4', gain: 1.18, rate: rates[vi], hp: 160, lp: 3600, trimStart: 'onset', maxDur: 0.46, delay: 0.008, fadeOut: 0.12 },
+        { key: 'grass_slide_1', gain: 0.74, rate: rates[vi] * 0.96, hp: 220, lp: 3400, trimStart: 'onset', maxDur: 0.34, delay: 0.012, fadeOut: 0.10 },
+      ],
+    };
+  }),
 
-  // 5. BASKETBALL SHOT RELEASE / CHEST PASS (Crisp Finger-Pad Leather Snap)
-  ...([0, 1, 2, 3].map(idx => ({
-    files: idx === 0 ? ['shot_hoops.wav', 'variants/shot_hoops_v1.wav'] : [`variants/shot_hoops_v${idx}.wav`],
-    dur: 0.22, norm: 0.82, sat: 1.02, room: 0.11, roomType: 'arena', stereoWide: true,
-    boxDip: -2.6, presence: 3.2, airShelf: 1.4, subHp: 96, lp: 12000,
-    synth: { kind: 'hoops_shot_release', pitch: [1.0, 1.04, 0.96, 1.07][idx], seed: 361 + idx * 17 },
-  }))),
+  // Goalkeeper Glove Save (Latex Impact + Palm Thud)
+  ...[0, 1, 2, 3].map((vi) => {
+    const rates = [1.00, 0.95, 1.05, 1.09];
+    const targetFiles = vi === 0 ? ['keeper_save.wav'] : [`variants/save_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.33, targetDb: -14.8, peakTarget: 0.88, ceil: 0.90, isTransient: true, room: 0.08, roomType: 'stadium', lpCut: 4400,
+      layers: [
+        { key: 'glove_punch', gain: 1.22, rate: rates[vi], hp: 55, lp: 3800, trimStart: 'onset', maxDur: 0.27 },
+        { key: 'bball_hand_catch', gain: 0.92, rate: rates[vi] * 1.02, hp: 160, lp: 4000, trimStart: 'onset', maxDur: 0.14, delay: 0.004 },
+        { key: 'body_punch_quick', gain: 0.55, rate: 0.94, hp: 50, lp: 650, trimStart: 'onset', maxDur: 0.16, delay: 0.06 },
+      ],
+    };
+  }),
 
-  // 6. BASKETBALL NYLON SWISH (3-Stage Braided Nylon Cord Traversal + Bottom Skirt Snap)
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['shot_swish.wav', 'variants/swish_v1.wav'] : [`variants/swish_v${idx}.wav`],
-    dur: 0.42, norm: 0.84, sat: 1.01, room: 0.16, roomType: 'arena', stereoWide: true,
-    boxDip: -3.8, presence: 3.4, airShelf: -0.6, subHp: 460, lp: 8400,
-    synth: { kind: 'nylon_swish', pitch: [1.0, 1.04, 0.96, 1.07, 0.94, 1.02][idx], seed: 421 + idx * 13 },
-  }))),
+  // =========================================================================
+  // 3. BASKETBALL DRIBBLE, PASS, RELEASE, SWISH, RIM, BOARD & SLAM DUNK
+  // =========================================================================
+  {
+    files: ['dribble.wav', 'ball_bounce.wav', 'variants/dribble_v1.wav'],
+    dur: 0.23, targetDb: -15.2, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.04, roomType: 'arena', lpCut: 4800,
+    layers: [
+      { key: 'bball_bounce', gain: 1.18, rate: 1.00, hp: 52, lp: 4500, trimStart: 'onset', maxDur: 0.20 },
+      { key: 'bball_hit_court', gain: 0.78, rate: 1.02, hp: 65, lp: 3200, trimStart: 'onset', maxDur: 0.15 },
+    ],
+    modal: { kind: 'bball_bounce', pitch: 1.00, gain: 0.62 },
+  },
+  {
+    files: ['variants/dribble_v2.wav'],
+    dur: 0.23, targetDb: -15.2, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.04, roomType: 'arena', lpCut: 4800,
+    layers: [
+      { key: 'bball_bounce_2', gain: 1.22, rate: 1.03, hp: 52, lp: 4400, trimStart: 'onset', maxDur: 0.20 },
+      { key: 'bball_bounce', gain: 0.70, rate: 0.96, hp: 80, lp: 4000, trimStart: 'onset', maxDur: 0.16 },
+    ],
+    modal: { kind: 'bball_bounce', pitch: 0.95, gain: 0.58 },
+  },
 
-  // 7. NBA SLAM DUNK (Tight Glass Thump + Steel Breakaway Spring + Nylon Net Explosion)
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['dunk_slam.wav', 'variants/dunk_v1.wav'] : [`variants/dunk_v${idx}.wav`],
-    dur: 0.64, norm: 0.85, sat: 1.04, room: 0.16, roomType: 'arena', stereoWide: true,
-    boxDip: -3.2, presence: 3.8, airShelf: 1.6, subHp: 74, lp: 11800,
-    synth: { kind: 'slam_dunk', pitch: [1.0, 1.03, 0.97, 1.05, 0.95, 1.01][idx], seed: 501 + idx * 29 },
-  }))),
+  // Shot Release / Crisp Chest Pass
+  ...[0, 1, 2, 3].map((vi) => {
+    const rates = [1.00, 0.95, 1.06, 1.10];
+    const targetFiles = vi === 0 ? ['shot_hoops.wav'] : [`variants/shot_hoops_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.21, targetDb: -16.5, peakTarget: 0.84, ceil: 0.88, isTransient: true, room: 0.05, roomType: 'arena', lpCut: 4600,
+      layers: [
+        { key: 'bball_hand_catch', gain: 1.24, rate: rates[vi], hp: 70, lp: 4400, trimStart: 'onset', maxDur: 0.16 },
+        { key: 'fast_swoosh', gain: 0.36, rate: rates[vi] * 1.12, hp: 320, lp: 2800, trimStart: 'onset', maxDur: 0.16, delay: 0.015 },
+      ],
+    };
+  }),
 
-  // 8. RIM CLANG, TEMPERED BACKBOARD GLASS & TUBULAR GOALPOST (Physical Multi-Mode Metal & Glass)
+  // Clean Silk Swish (Warm Nylon Snap without 6kHz hiss)
+  ...[0, 1, 2, 3, 4, 5].map((vi) => {
+    const rates = [1.00, 0.96, 1.04, 0.93, 1.07, 1.02];
+    const targetFiles = vi === 0 ? ['shot_swish.wav'] : [`variants/swish_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.32, targetDb: -15.6, peakTarget: 0.84, ceil: 0.88, isTransient: true, room: 0.10, roomType: 'arena', lpCut: 4900,
+      layers: [
+        { key: 'bball_net_swish', gain: 1.22, rate: rates[vi], hp: 280, lp: 4600, trimStart: 'onset', maxDur: 0.26 },
+      ],
+      modal: { kind: 'net_swish', pitch: rates[vi], gain: 0.78 },
+    };
+  }),
+
+  // Rim Clang & Glass Backboard & Steel Goalpost (Clean Modal Metal, ZERO 17kHz screech)
   {
     files: ['rim_clang.wav'],
-    dur: 0.44, norm: 0.82, sat: 1.03, room: 0.16, roomType: 'arena', stereoWide: true,
-    boxDip: -2.6, presence: 3.0, airShelf: 1.6, subHp: 96, lp: 12800,
-    synth: { kind: 'rim_clang', pitch: 1.0, seed: 581 },
+    dur: 0.40, targetDb: -15.2, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.10, roomType: 'arena', lpCut: 4800,
+    layers: [
+      { key: 'bball_rim_1', gain: 1.18, rate: 1.00, hp: 70, lp: 4400, trimStart: 'onset', maxDur: 0.24 },
+      { key: 'metal_hit', gain: 0.72, rate: 0.92, hp: 220, lp: 4600, trimStart: 'onset', maxDur: 0.32, fadeOut: 0.12 },
+    ],
+    modal: { kind: 'steel_rim', pitch: 1.0, gain: 0.68 },
   },
   {
     files: ['backboard_hit.wav'],
-    dur: 0.28, norm: 0.82, sat: 1.03, room: 0.13, roomType: 'arena', stereoWide: true,
-    boxDip: -3.4, presence: 3.6, airShelf: 2.0, subHp: 94, lp: 12200,
-    synth: { kind: 'backboard_hit', pitch: 1.0, seed: 603 },
+    dur: 0.29, targetDb: -15.5, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.08, roomType: 'arena', lpCut: 2800,
+    layers: [
+      { key: 'bball_ground_hit', gain: 1.15, rate: 0.94, hp: 50, lp: 1900, trimStart: 'onset', maxDur: 0.22 },
+      { key: 'punch_impact_strong', gain: 0.65, rate: 0.90, hp: 80, lp: 1500, trimStart: 'onset', maxDur: 0.18 },
+    ],
+    modal: { kind: 'plexiglass_board', pitch: 1.0, gain: 0.72 },
   },
   {
     files: ['goalpost_hit.wav'],
-    dur: 0.60, norm: 0.83, sat: 1.02, room: 0.16, roomType: 'stadium', stereoWide: true,
-    boxDip: -2.6, presence: 3.0, airShelf: 1.6, subHp: 90, lp: 13200,
-    synth: { kind: 'goalpost_hit', pitch: 1.0, seed: 641 },
+    dur: 0.54, targetDb: -14.8, peakTarget: 0.88, ceil: 0.90, isTransient: true, room: 0.10, roomType: 'stadium', lpCut: 4600,
+    layers: [
+      { key: 'metal_hammer_hit', gain: 1.08, rate: 0.92, hp: 160, lp: 4300, trimStart: 'onset', maxDur: 0.36, fadeOut: 0.14 },
+      { key: 'soccer_ball_hit', gain: 0.62, rate: 1.05, hp: 60, lp: 950, trimStart: 'onset', maxDur: 0.16 },
+    ],
+    modal: { kind: 'goalpost', pitch: 1.0, gain: 0.90 },
   },
 
-  // 9. SLIDE TACKLE (Granular Grass Blade Rip + Cleat Shear + Tight Turf Cushion)
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['slide_tackle.wav', 'variants/slide_v1.wav'] : [`variants/slide_v${idx}.wav`],
-    dur: 0.48, norm: 0.82, sat: 1.02, room: 0.10, roomType: 'stadium', stereoWide: true,
-    boxDip: -3.4, presence: 3.8, airShelf: 2.0, subHp: 94, lp: 11800,
-    synth: { kind: 'slide_tackle', pitch: [1.0, 1.04, 0.96, 1.06, 0.95, 1.02][idx], seed: 701 + idx * 17 },
-  }))),
-
-  // 10. GOALKEEPER LATEX SAVE (Padded Foam Glove Parry + Ball Compression)
-  ...([0, 1, 2, 3].map(idx => ({
-    files: idx === 0 ? ['keeper_save.wav', 'variants/save_v1.wav'] : [`variants/save_v${idx}.wav`],
-    dur: 0.34, norm: 0.83, sat: 1.03, room: 0.13, roomType: 'stadium', stereoWide: true,
-    boxDip: -3.0, presence: 3.6, airShelf: 1.8, subHp: 82, lp: 12000,
-    synth: { kind: 'keeper_save', pitch: [1.0, 1.04, 0.96, 1.06][idx], seed: 801 + idx * 17 },
-  }))),
-
-  // 11. STEAL SWIPE & AIR WHOOSH
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['steal_swipe.wav', 'variants/steal_v1.wav'] : [`variants/steal_v${idx}.wav`],
-    dur: 0.22, norm: 0.82, sat: 1.02, room: 0.10, stereoWide: true,
-    boxDip: -2.6, presence: 3.4, airShelf: 1.8, subHp: 110, lp: 12200,
-    synth: { kind: 'steal_swipe', pitch: [1.0, 1.04, 0.96, 1.07, 0.95, 1.02][idx], seed: 901 + idx * 13 },
-  }))),
-  {
-    files: ['steal_swoosh.wav', 'variants/steal_swoosh_v1.wav'],
-    dur: 0.22, norm: 0.80, sat: 1.01, room: 0.10, stereoWide: false,
-    boxDip: -3.0, presence: 2.8, airShelf: 1.2, subHp: 280, lp: 9200,
-    synth: { kind: 'air_swoosh', pitch: 1.0, seed: 951 },
-  },
-
-  // 12. FOOTSTEPS & STICK-SLIP COURT SNEAKER SQUEAKS
-  ...([0, 1, 2].map(idx => ({
-    files: idx === 0 ? ['sprint_step.wav'] : [`variants/step_v${idx}.wav`],
-    dur: 0.14, norm: 0.76, sat: 1.01, room: 0.05, roomType: 'stadium',
-    boxDip: -3.2, presence: 3.6, airShelf: 1.8, subHp: 112, lp: 10600,
-    synth: { kind: 'grass_step', pitch: [1.0, 0.94, 1.07][idx], seed: 1001 + idx * 11 },
-  }))),
-  ...([0, 1, 2].map(idx => ({
-    files: idx === 0 ? ['sprint_step_court.wav', 'variants/step_court_v1.wav'] : ['variants/step_court_v2.wav'],
-    dur: 0.13, norm: 0.78, sat: 1.01, room: 0.08, roomType: 'arena',
-    boxDip: -2.8, presence: 3.8, airShelf: 2.0, subHp: 118, lp: 11200,
-    synth: { kind: 'court_step', pitch: [1.0, 1.05, 0.95][idx], seed: 1051 + idx * 13 },
-  }))),
-  ...([0, 1].map(idx => ({
-    files: idx === 0 ? ['sneaker_squeak.wav'] : ['variants/squeak_v1.wav'],
-    dur: 0.22, norm: 0.80, sat: 1.01, room: 0.13, roomType: 'arena', stereoWide: true,
-    boxDip: -2.4, presence: 2.0, airShelf: 0.2, subHp: 460, lp: 9800,
-    synth: { kind: 'stick_slip_squeak', pitch: idx === 0 ? 1.0 : 1.07, seed: 1101 + idx * 19 },
-  }))),
-
-  // 13. GENUINE REFEREE WHISTLES & ARENA BUZZER (Real Acoustic Field Stems + Diffused Arena Tail)
-  ...([0, 1, 2, 3].map(idx => {
-    const pitch = [1.0, 1.02, 0.97, 1.04][idx];
-    const dbl = (idx === 2 || idx === 3);
-    const files = idx === 0 ? ['whistle.wav', 'referee_whistle.wav'] : [`variants/whistle_v${idx}.wav`];
+  // Explosive Arena Slam Dunk (Board Punch + Rim Latch + Swish + Crowd Reaction)
+  ...[0, 1, 2, 3, 4, 5].map((vi) => {
+    const rates = [1.00, 0.96, 1.04, 0.94, 1.06, 0.98];
+    const targetFiles = vi === 0 ? ['dunk_slam.wav'] : [`variants/dunk_v${vi}.wav`];
     return {
-      files,
-      dur: dbl ? 0.64 : 0.42, norm: 0.78, sat: 1.01, room: 0.22, roomType: 'stadium', stereoWide: true,
-      boxDip: -1.8, presence: 0.8, airShelf: -0.6, subHp: 560, lp: 10800,
-      layers: dbl
-        ? [
-            { key: 'referee_police_whistle', offsetSec: 'auto', gain: 0.84, rate: pitch, hp: 720, lp: 9800, maxDur: 0.19, fadeOut: 0.03 },
-            { key: 'referee_whistle_loud', offsetSec: 'auto', delay: 0.24, gain: 0.84, rate: pitch * 0.99, hp: 720, lp: 9800, maxDur: 0.34, fadeOut: 0.06 },
-          ]
-        : [
-            { key: idx % 2 === 0 ? 'referee_police_whistle' : 'referee_whistle_loud', offsetSec: 'auto', gain: 0.88, rate: pitch, hp: 720, lp: 9800, maxDur: 0.38, fadeOut: 0.06 },
-          ],
+      files: targetFiles,
+      dur: 0.66, targetDb: -13.8, peakTarget: 0.90, ceil: 0.92, isTransient: true, room: 0.12, roomType: 'arena', lpCut: 5200,
+      layers: [
+        { key: 'bball_dunk_hard', gain: 1.28, rate: rates[vi], hp: 55, lp: 4700, trimStart: 'onset', maxDur: 0.24 },
+        { key: 'bball_rim_1', gain: 1.15, rate: rates[vi] * 0.96, hp: 140, lp: 4500, trimStart: 'onset', delay: 0.012, maxDur: 0.25 },
+        { key: 'metal_hit', gain: 0.74, rate: rates[vi] * 0.88, hp: 250, lp: 4200, trimStart: 'onset', delay: 0.016, maxDur: 0.30, fadeOut: 0.12 },
+        { key: 'bball_net_swish', gain: 1.05, rate: rates[vi], hp: 260, lp: 4900, trimStart: 'onset', delay: 0.08, maxDur: 0.26 },
+        { key: 'crowd_stadium_yell', gain: 0.32, rate: rates[vi], hp: 240, lp: 3800, trimStart: 'onset', delay: 0.04, maxDur: 0.56, fadeIn: 0.03, fadeOut: 0.24 },
+      ],
+      modal: { kind: 'dunk_rim_sub', pitch: rates[vi], gain: 0.78 },
     };
+  }),
+
+  // =========================================================================
+  // 4. STEALS, SWOOSHES, WHISTLES, BUZZER, FOOTSTEPS & SNEAKER SQUEAKS
+  // =========================================================================
+  ...[0, 1, 2, 3, 4, 5].map((vi) => {
+    const rates = [1.00, 0.95, 1.05, 0.92, 1.08, 1.02];
+    const targetFiles = vi === 0 ? ['steal_swipe.wav'] : [`variants/steal_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.21, targetDb: -15.8, peakTarget: 0.86, ceil: 0.90, isTransient: true, room: 0.03, roomType: 'arena', lpCut: 4400,
+      layers: [
+        { key: 'bball_poke_hit', gain: 1.15, rate: rates[vi], hp: 120, lp: 4200, trimStart: 'onset', maxDur: 0.14 },
+        { key: 'bball_hand_catch', gain: 0.88, rate: rates[vi] * 1.04, hp: 80, lp: 4000, trimStart: 'onset', maxDur: 0.16, delay: 0.005 },
+      ],
+    };
+  }),
+  ...[0, 1].map((vi) => ({
+    files: vi === 0 ? ['steal_swoosh.wav'] : ['variants/steal_swoosh_v1.wav'],
+    dur: 0.20, targetDb: -18.5, peakTarget: 0.72, ceil: 0.84, isTransient: true, room: 0.02, roomType: 'arena', lpCut: 3600,
+    layers: [
+      { key: 'fast_swoosh', gain: 1.08, rate: vi === 0 ? 1.18 : 1.08, hp: 220, lp: 3400, trimStart: 'onset', maxDur: 0.18, fadeOut: 0.06 },
+    ],
   })),
+
+  // Real Referee Whistles (Strict Police/Loud Whistle ONLY, Warm LP, Comfort Level)
+  {
+    files: ['referee_whistle.wav', 'whistle.wav', 'variants/whistle_v1.wav'],
+    dur: 0.42, targetDb: -17.5, peakTarget: 0.56, ceil: 0.82, room: 0.12, roomType: 'stadium', lpCut: 4800,
+    layers: [
+      { key: 'referee_police_whistle', gain: 1.00, rate: 1.00, hp: 600, lp: 4700, trimStart: 'onset', maxDur: 0.36, fadeIn: 0.006, fadeOut: 0.05 },
+    ],
+  },
+  {
+    files: ['variants/whistle_v2.wav'],
+    dur: 0.62, targetDb: -17.5, peakTarget: 0.56, ceil: 0.82, room: 0.12, roomType: 'stadium', lpCut: 4800,
+    layers: [
+      { key: 'referee_police_whistle', gain: 0.96, rate: 1.02, hp: 600, lp: 4700, trimStart: 'onset', maxDur: 0.18, fadeIn: 0.005, fadeOut: 0.03 },
+      { key: 'referee_whistle_loud', gain: 1.00, rate: 0.99, hp: 600, lp: 4700, trimStart: 'onset', delay: 0.23, maxDur: 0.34, fadeIn: 0.006, fadeOut: 0.05 },
+    ],
+  },
+  {
+    files: ['variants/whistle_v3.wav'],
+    dur: 0.86, targetDb: -17.5, peakTarget: 0.56, ceil: 0.82, room: 0.14, roomType: 'stadium', lpCut: 4800,
+    layers: [
+      { key: 'referee_police_whistle', gain: 0.94, rate: 1.02, hp: 600, lp: 4700, trimStart: 'onset', maxDur: 0.15, fadeIn: 0.005, fadeOut: 0.025 },
+      { key: 'referee_police_whistle', gain: 0.94, rate: 1.00, hp: 600, lp: 4700, trimStart: 'onset', delay: 0.20, maxDur: 0.15, fadeIn: 0.005, fadeOut: 0.025 },
+      { key: 'referee_whistle_loud', gain: 1.02, rate: 0.98, hp: 600, lp: 4700, trimStart: 'onset', delay: 0.40, maxDur: 0.40, fadeIn: 0.006, fadeOut: 0.06 },
+    ],
+  },
+
+  // Warm Arena Shot-Clock / End-Game Buzzer
   {
     files: ['hoops_buzzer.wav'],
-    dur: 0.88, norm: 0.82, sat: 1.02, room: 0.24, roomType: 'arena', stereoWide: true,
-    boxDip: -2.2, presence: 1.6, airShelf: 0.8, subHp: 90, lp: 11200,
+    dur: 0.88, targetDb: -17.0, peakTarget: 0.64, ceil: 0.86, room: 0.14, roomType: 'arena', lpCut: 3800,
     layers: [
-      { key: 'bball_buzzer', offsetSec: 0.06, gain: 0.94, rate: 1.0, hp: 96, lp: 10400, maxDur: 0.84, fadeIn: 0.015, fadeOut: 0.12 },
+      { key: 'bball_buzzer', gain: 1.00, rate: 1.00, hp: 180, lp: 3600, trimStart: 'onset', maxDur: 0.80, fadeIn: 0.008, fadeOut: 0.14 },
     ],
   },
 
-  // 14. WIDE-STEREO STADIUM CELEBRATIONS & AMBIENCE LOOPS
-  ...([0, 1, 2, 3, 4, 5].map(idx => ({
-    files: idx === 0 ? ['celebration.wav', 'variants/celebrate_v1.wav'] : [`variants/celebrate_v${idx}.wav`],
-    dur: 2.40, norm: 0.85, sat: 1.01, room: 0.20, roomType: 'stadium', stereoWide: true,
-    boxDip: -3.8, presence: 2.2, airShelf: 1.8, subHp: 74, lp: 12000,
-    layers: [
-      { key: idx % 2 === 0 ? 'stadium_crowd_roar' : 'crowd_victory', offsetSec: 3.5 + idx * 0.4, gain: 0.88, rate: 1.0, hp: 80, lp: 11400, maxDur: 2.35, fadeIn: 0.04, fadeOut: 0.35 },
-      { key: 'stadium_applause', offsetSec: 3.4 + idx * 0.3, gain: 0.74, rate: 1.0, hp: 150, lp: 11800, maxDur: 2.35, fadeIn: 0.06, fadeOut: 0.38 },
-    ],
-  }))),
+  // Short Non-Fatiguing Sneaker Squeaks (105ms Clean Cut Slices)
   {
-    files: ['crowd_cheer.wav'],
-    dur: 1.45, norm: 0.82, sat: 1.01, room: 0.18, roomType: 'stadium', stereoWide: true,
-    boxDip: -3.6, presence: 2.2, airShelf: 1.6, subHp: 78, lp: 11800,
+    files: ['sneaker_squeak.wav'],
+    dur: 0.12, targetDb: -21.5, peakTarget: 0.42, ceil: 0.72, isTransient: true, room: 0.04, roomType: 'arena', lpCut: 3800,
     layers: [
-      { key: 'crowd_stadium_yell', offsetSec: 0.85, gain: 0.84, rate: 1.0, hp: 92, lp: 11400, maxDur: 1.40, fadeIn: 0.05, fadeOut: 0.32 },
-      { key: 'stadium_applause', offsetSec: 4.10, gain: 0.76, rate: 1.0, hp: 150, lp: 11600, maxDur: 1.38, fadeIn: 0.06, fadeOut: 0.32 },
+      { key: 'rubber_squeak', gain: 0.95, rate: 1.02, hp: 650, lp: 3600, trimStart: 'onset+0.08', maxDur: 0.10, fadeIn: 0.005, fadeOut: 0.025 },
+    ],
+  },
+  {
+    files: ['variants/squeak_v1.wav'],
+    dur: 0.13, targetDb: -21.5, peakTarget: 0.42, ceil: 0.72, isTransient: true, room: 0.04, roomType: 'arena', lpCut: 3800,
+    layers: [
+      { key: 'court_squeak', gain: 1.00, rate: 1.04, hp: 600, lp: 3600, trimStart: 'onset', maxDur: 0.11, fadeIn: 0.005, fadeOut: 0.025 },
+    ],
+  },
+
+  // Soft Natural Grass & Hardwood Steps
+  ...[0, 1, 2].map((vi) => ({
+    files: vi === 0 ? ['sprint_step.wav'] : [`variants/step_v${vi}.wav`],
+    dur: 0.11, targetDb: -22.5, peakTarget: 0.44, ceil: 0.68, isTransient: true, room: 0.02, roomType: 'stadium', lpCut: 3200,
+    layers: [],
+    modal: { kind: 'grass_step', pitch: [1.0, 0.94, 1.07][vi], gain: 0.95 },
+  })),
+  ...[0, 1, 2].map((vi) => ({
+    files: vi === 0 ? ['sprint_step_court.wav'] : [`variants/step_court_v${vi}.wav`],
+    dur: 0.10, targetDb: -22.0, peakTarget: 0.46, ceil: 0.68, isTransient: true, room: 0.03, roomType: 'arena', lpCut: 3400,
+    layers: [],
+    modal: { kind: 'court_step', pitch: [1.0, 0.95, 1.06][vi], gain: 0.95 },
+  })),
+
+  // =========================================================================
+  // 5. STADIUM CROWDS, CELEBRATIONS & SEAMLESS AMBIENCE LOOPS
+  // =========================================================================
+  {
+    files: ['crowd_cheer.wav', 'variants/celebrate_v3.wav'],
+    dur: 1.65, targetDb: -16.5, ceil: 0.86, room: 0.12, roomType: 'stadium', lpCut: 4400,
+    layers: [
+      { key: 'crowd_stadium_yell', gain: 1.00, rate: 1.00, hp: 160, lp: 4200, trimStart: 'onset', maxDur: 1.55, fadeIn: 0.04, fadeOut: 0.35 },
+      { key: 'stadium_applause', gain: 0.45, rate: 1.00, hp: 220, lp: 4000, trimStart: 'onset+0.25', maxDur: 1.50, fadeIn: 0.06, fadeOut: 0.35 },
+    ],
+  },
+  {
+    files: ['celebration.wav', 'variants/celebrate_v1.wav'],
+    dur: 2.30, targetDb: -15.5, ceil: 0.88, room: 0.14, roomType: 'stadium', lpCut: 4600,
+    layers: [
+      { key: 'crowd_victory', gain: 0.98, rate: 1.00, hp: 140, lp: 4400, trimStart: 'onset', maxDur: 2.20, fadeIn: 0.04, fadeOut: 0.45 },
+      { key: 'stadium_crowd_roar', gain: 0.52, rate: 1.02, hp: 160, lp: 4000, trimStart: 'onset+0.40', maxDur: 2.15, fadeIn: 0.08, fadeOut: 0.45 },
+    ],
+  },
+  {
+    files: ['variants/celebrate_v2.wav', 'variants/celebrate_v4.wav'],
+    dur: 2.15, targetDb: -15.5, ceil: 0.88, room: 0.14, roomType: 'stadium', lpCut: 4500,
+    layers: [
+      { key: 'stadium_crowd_roar', gain: 1.02, rate: 1.00, hp: 150, lp: 4200, trimStart: 'onset+0.50', maxDur: 2.05, fadeIn: 0.05, fadeOut: 0.42 },
+      { key: 'crowd_stadium_yell', gain: 0.56, rate: 0.98, hp: 220, lp: 4200, trimStart: 'onset', maxDur: 1.90, fadeIn: 0.05, fadeOut: 0.42 },
+    ],
+  },
+  {
+    files: ['variants/celebrate_v5.wav'],
+    dur: 2.10, targetDb: -15.5, ceil: 0.88, room: 0.14, roomType: 'arena', lpCut: 4600,
+    layers: [
+      { key: 'crowd_victory', gain: 0.92, rate: 1.03, hp: 150, lp: 4400, trimStart: 'onset+0.20', maxDur: 2.00, fadeIn: 0.04, fadeOut: 0.40 },
+      { key: 'stadium_applause', gain: 0.48, rate: 1.00, hp: 240, lp: 4200, trimStart: 'onset+0.30', maxDur: 1.95, fadeIn: 0.08, fadeOut: 0.40 },
     ],
   },
   {
     files: ['ambience_footy.wav'],
-    dur: 4.00, norm: 0.50, sat: 1.0, room: 0.12, roomType: 'stadium', stereoWide: true,
-    boxDip: -4.2, presence: 1.2, airShelf: 1.0, subHp: 74, lp: 9200, seamlessLoop: true,
+    dur: 4.00, targetDb: -21.0, ceil: 0.72, seamlessLoop: true, room: 0.06, roomType: 'stadium', lpCut: 3600,
     layers: [
-      { key: 'stadium_crowd_roar', offsetSec: 4.6, gain: 0.74, rate: 0.98, hp: 82, lp: 8600, maxDur: 4.5 },
-      { key: 'stadium_applause', offsetSec: 4.2, gain: 0.42, rate: 0.96, hp: 150, lp: 8800, maxDur: 4.5 },
+      { key: 'stadium_crowd_roar', gain: 0.86, rate: 0.98, hp: 130, lp: 3400, trimStart: 'onset+1.20', maxDur: 3.95, fadeIn: 0.05, fadeOut: 0.05 },
+      { key: 'stadium_applause', gain: 0.35, rate: 0.96, hp: 220, lp: 3200, trimStart: 'onset+1.40', maxDur: 3.95, fadeIn: 0.05, fadeOut: 0.05 },
     ],
   },
   {
     files: ['ambience_hoops.wav'],
-    dur: 4.00, norm: 0.58, sat: 1.0, room: 0.14, roomType: 'arena', stereoWide: true,
-    boxDip: -3.8, presence: 1.4, airShelf: 1.2, subHp: 74, lp: 9400, seamlessLoop: true,
+    dur: 4.00, targetDb: -21.0, ceil: 0.72, seamlessLoop: true, room: 0.08, roomType: 'arena', lpCut: 3800,
     layers: [
-      { key: 'stadium_applause', offsetSec: 4.2, gain: 0.76, rate: 0.94, hp: 90, lp: 8800, maxDur: 4.5 },
-      { key: 'stadium_crowd_roar', offsetSec: 5.5, gain: 0.58, rate: 1.00, hp: 82, lp: 8200, maxDur: 4.5 },
+      { key: 'stadium_crowd_roar', gain: 0.74, rate: 1.02, hp: 145, lp: 3500, trimStart: 'onset+2.40', maxDur: 3.95, fadeIn: 0.05, fadeOut: 0.05 },
+      { key: 'stadium_applause', gain: 0.42, rate: 1.02, hp: 220, lp: 3600, trimStart: 'onset+0.90', maxDur: 3.95, fadeIn: 0.05, fadeOut: 0.05 },
     ],
   },
 
-  // 15. FULL MULTI-TRACK STUDIO SOUNDTRACK STEMS (Kick, Snare, Hats, Analog Bass, Vintage Rhodes & Plucks)
-  {
-    files: ['music/music_kick.wav'], dur: 0.28, norm: 0.82, sat: 1.04, room: 0.03,
-    boxDip: -2.4, presence: 1.8, airShelf: 0.0, subHp: 34, lp: 5200,
-    synth: { kind: 'music_kick', seed: 2001 },
-  },
-  {
-    files: ['music/music_snare.wav'], dur: 0.24, norm: 0.78, sat: 1.02, room: 0.24, roomType: 'arena', stereoWide: true,
-    boxDip: -2.2, presence: 2.2, airShelf: 1.6, subHp: 110, lp: 12400,
-    synth: { kind: 'music_snare', seed: 2002 },
-  },
-  {
-    files: ['music/music_hat.wav'], dur: 0.09, norm: 0.62, sat: 1.0, room: 0.08, stereoWide: true,
-    boxDip: -2.0, presence: 1.4, airShelf: 1.6, subHp: 2200, lp: 13800,
-    synth: { kind: 'music_hat', open: false, seed: 2003 },
-  },
-  {
-    files: ['music/music_open_hat.wav'], dur: 0.20, norm: 0.62, sat: 1.0, room: 0.14, stereoWide: true,
-    boxDip: -2.0, presence: 1.4, airShelf: 1.8, subHp: 1900, lp: 13800,
-    synth: { kind: 'music_hat', open: true, seed: 2004 },
-  },
-  ...([0, 1, 2, 3].map(idx => ({
-    files: [`music/music_chord_${idx}.wav`], dur: 1.25, norm: 0.78, sat: 1.03, room: 0.28, roomType: 'arena', stereoWide: true,
-    boxDip: -2.4, presence: 1.2, airShelf: 1.0, subHp: 42, lp: 11400,
-    synth: { kind: 'music_rhodes', chordIdx: idx, seed: 2100 + idx * 31 },
-  }))),
-  ...([0, 1, 2, 3].map(idx => ({
-    files: [`music/music_bass_${idx}.wav`], dur: 0.42, norm: 0.80, sat: 1.05, room: 0.04,
-    boxDip: -2.0, presence: 1.0, airShelf: 0.0, subHp: 32, lp: 1800,
-    synth: { kind: 'music_bass', chordIdx: idx, seed: 2200 + idx * 19 },
-  }))),
-  ...([0, 1, 2, 3].map(idx => ({
-    files: [`music/music_pluck_${idx}.wav`], dur: 0.36, norm: 0.72, sat: 1.01, room: 0.26, roomType: 'arena', stereoWide: true,
-    boxDip: -1.8, presence: 1.6, airShelf: 1.4, subHp: 160, lp: 11800,
-    synth: { kind: 'music_pluck', chordIdx: idx, seed: 2300 + idx * 23 },
-  }))),
+  // =========================================================================
+  // 6. STUDIO NEO-SOUL / STADIUM MUSIC STEMS (Warm Rhodes Mk I, Moog, Soft Drums)
+  // =========================================================================
+  { files: ['music/music_kick.wav'], dur: 0.28, targetDb: -15.5, ceil: 0.84, room: 0.02, lpCut: 2600, modal: { kind: 'music_kick' } },
+  { files: ['music/music_snare.wav'], dur: 0.24, targetDb: -17.2, ceil: 0.82, room: 0.08, roomType: 'arena', lpCut: 4800, modal: { kind: 'music_snare' } },
+  { files: ['music/music_hat.wav'], dur: 0.09, targetDb: -23.5, ceil: 0.65, room: 0.02, lpCut: 6200, modal: { kind: 'music_hat', open: false } },
+  { files: ['music/music_open_hat.wav'], dur: 0.22, targetDb: -22.5, ceil: 0.68, room: 0.05, lpCut: 6400, modal: { kind: 'music_hat', open: true } },
+  ...[0, 1, 2, 3].map(idx => ({
+    files: [`music/music_chord_${idx}.wav`],
+    dur: 1.25, targetDb: -18.0, ceil: 0.80, room: 0.12, roomType: 'arena', stereoWide: true, lpCut: 4200,
+    modal: { kind: 'rhodes_chord', chordIdx: idx },
+  })),
+  ...[0, 1, 2, 3].map(idx => ({
+    files: [`music/music_bass_${idx}.wav`],
+    dur: 0.42, targetDb: -16.5, ceil: 0.82, room: 0.01, lpCut: 1600,
+    modal: { kind: 'moog_bass', chordIdx: idx },
+  })),
+  ...[0, 1, 2, 3].map(idx => ({
+    files: [`music/music_pluck_${idx}.wav`],
+    dur: 0.36, targetDb: -19.5, ceil: 0.78, room: 0.14, roomType: 'arena', stereoWide: true, lpCut: 4600,
+    modal: { kind: 'marimba_pluck', chordIdx: idx },
+  })),
 ];
 
-const rawB64 = {};
-for (const [k, p] of Object.entries(FIELD_STEMS)) {
-  if (!fs.existsSync(p)) throw new Error('Missing field audio stem: ' + p);
-  rawB64[k] = fs.readFileSync(p).toString('base64');
-}
+(async () => {
+  const pathToKey = new Map();
+  Object.entries(SOURCE_FILES).forEach(([k, fp]) => pathToKey.set('/src/' + k, fp));
 
-const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/html' });
-  res.end('<!doctype html><html><body>Pro Physics Audio Synthesis Engine</body></html>');
-});
+  const server = http.createServer((req, res) => {
+    const clean = req.url.split('?')[0];
+    if (clean === '/audio_author.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<!doctype html><html><body>Studio Audio Authoring</body></html>');
+      return;
+    }
+    const fp = pathToKey.get(clean);
+    if (fp && fs.existsSync(fp)) {
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+      fs.createReadStream(fp).pipe(res);
+    } else {
+      res.writeHead(404); res.end();
+    }
+  });
+  await new Promise(r => server.listen(PORT, '127.0.0.1', r));
 
-server.listen(PORT, '127.0.0.1', async () => {
-  const udir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvh-pro-aud-'));
+  const udir = fs.mkdtempSync(path.join(os.tmpdir(), 'audio_studio_v8_'));
   const br = spawn(EXE, [
-    '--headless=new', '--no-sandbox', '--remote-debugging-port=' + CDP_PORT,
-    '--user-data-dir=' + udir, '--autoplay-policy=no-user-gesture-required', 'about:blank'
+    '--headless=new', '--disable-gpu', '--autoplay-policy=no-user-gesture-required',
+    `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${udir}`, 'about:blank'
   ], { stdio: 'ignore' });
 
-  let ts = [];
-  for (let i = 0; i < 45; i++) {
+  let targets = [];
+  for (let i = 0; i < 40; i++) {
     try {
-      ts = await (await fetch('http://127.0.0.1:' + CDP_PORT + '/json/list')).json();
-      if (ts.some(t => t.type === 'page' && t.webSocketDebuggerUrl)) break;
+      targets = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
+      if (targets.some(t => t.type === 'page' && t.webSocketDebuggerUrl)) break;
     } catch (_) {}
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 150));
   }
-  const ws = new WebSocket(ts.find(t => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise(r => ws.onopen = r);
+  const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let msgId = 0; const pending = new Map();
+  ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); } };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++msgId; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
 
-  const send = (method, params) => new Promise((res, rej) => {
-    const id = Math.floor(Math.random() * 1e9);
-    const fn = ev => {
-      const d = JSON.parse(ev.data);
-      if (d.id === id) {
-        ws.removeEventListener('message', fn);
-        d.error ? rej(new Error(JSON.stringify(d.error))) : res(d.result);
-      }
-    };
-    ws.addEventListener('message', fn);
-    ws.send(JSON.stringify({ id, method, params: params || {} }));
-  });
+  await send('Page.enable');
   await send('Runtime.enable');
-  await send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/' });
-  await new Promise(r => setTimeout(r, 400));
+  await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/audio_author.html` });
+  await new Promise(r => setTimeout(r, 500));
 
+  // Decode all real raw recordings ONCE and compute exact transient onset time!
+  const preloadKeys = Object.keys(SOURCE_FILES);
   await send('Runtime.evaluate', {
+    returnByValue: true,
     awaitPromise: true,
     expression: `(async () => {
-      const b64Map = ${JSON.stringify(rawB64)};
-      window.__actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
-      window.__raw = {}; window.__meta = {};
-      for (const [k, b64] of Object.entries(b64Map)) {
-        const bin = atob(b64), bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const buf = await window.__actx.decodeAudioData(bytes.buffer.slice(0));
-        window.__raw[k] = buf;
-        const ch = buf.getChannelData(0), sr = buf.sampleRate;
-        let pk = 0, pkIdx = 0, onsetIdx = 0;
-        for (let i = 0; i < ch.length; i++) { const a = Math.abs(ch[i]); if (a > pk) { pk = a; pkIdx = i; } }
-        const thr = Math.max(0.015, pk * 0.14);
-        for (let i = 0; i < ch.length; i++) { if (Math.abs(ch[i]) >= thr) { onsetIdx = Math.max(0, i - Math.floor(sr * 0.0015)); break; } }
-        window.__meta[k] = { onsetSec: onsetIdx / sr, peakSec: pkIdx / sr };
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      window.__STEMS = {};
+      window.__ONSETS = {};
+      const keys = ${JSON.stringify(preloadKeys)};
+      for (const k of keys) {
+        const ab = await (await fetch('/src/' + k)).arrayBuffer();
+        const buf = await ctx.decodeAudioData(ab);
+        window.__STEMS[k] = buf;
+        const d0 = buf.getChannelData(0);
+        let pk = 0;
+        for (let i = 0; i < d0.length; i++) { const a = Math.abs(d0[i]); if (a > pk) pk = a; }
+        const th = Math.max(0.012, pk * 0.10);
+        let onsetIdx = 0;
+        for (let i = 0; i < d0.length; i++) { if (Math.abs(d0[i]) >= th) { onsetIdx = i; break; } }
+        // Step back just 2ms before threshold crossing so zero attack punch is clipped
+        window.__ONSETS[k] = Math.max(0, (onsetIdx / buf.sampleRate) - 0.002);
       }
+      return keys.length;
+    })()`
+  });
 
-      // From-Scratch Physical Acoustic Foley & Studio Instrument Synthesizer
-      window.__synthPhysics = (ctx, dest, spec, durSec) => {
-        const SR = ctx.sampleRate, nF = Math.floor(SR * durSec), p = spec.pitch || 1.0;
-        const buf = ctx.createBuffer(2, nF, SR), c0 = buf.getChannelData(0), c1 = buf.getChannelData(1);
-        let rng = (spec.seed || 77) >>> 0;
-        const rnd = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return (rng / 2147483648) - 1; };
+  // Inject pure deterministic PRNG, Modal Physical Synthesizer & Mastering Encoder in page context
+  await send('Runtime.evaluate', {
+    returnByValue: true,
+    expression: `(() => {
+      window.__synthModal = (kind, opts, nF, SR) => {
+        const c0 = new Float32Array(nF), c1 = new Float32Array(nF);
+        let seed = (kind.length * 1337 + ((opts && opts.chordIdx) || 0) * 7919) >>> 0;
+        const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed / 0x100000000) * 2 - 1; };
         const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const p = (opts && opts.pitch) || 1.0;
 
-        if (spec.kind === 'footy_strike' || spec.kind === 'footy_pass' || spec.kind === 'footy_bounce') {
-          const isPass = spec.kind === 'footy_pass';
-          const isBounce = spec.kind === 'footy_bounce';
-          const pw = isPass ? 0.88 : isBounce ? 0.78 : 1.0;
-          // Tight sub punch (<45ms) + woody hollow bladder body (175-420Hz) + crisp boot-leather wave (1.4-4.8kHz)
-          const fBase = isPass ? 168 : isBounce ? 136 : 114;
-          const modes = [
-            [1.0, isBounce ? 0.18 : 0.22, isBounce ? 68 : 54],
-            [1.62, 0.36, 44],
-            [2.45, 0.30, 58],
-            [3.52, 0.24, 84],
-            [5.10, 0.16, 128],
-            [7.40, 0.11, 185],
-            [10.8, 0.08, 260]
+        if (kind === 'football_strike' || kind === 'football_pass' || kind === 'football_bounce') {
+          // Physical spherical bladder membrane thump + unmistakable leather cleat crack (900-2600Hz punch)
+          const isPass = kind === 'football_pass', isBounce = kind === 'football_bounce';
+          const fStart = isBounce ? 145 : (isPass ? 255 : 320), fEnd = isBounce ? 64 : (isPass ? 78 : 74);
+          const sweepK = isBounce ? 48 : (isPass ? 72 : 58);
+          let ph = 0, ph2 = 0, lp = 0, lp2 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const instF = (fEnd + (fStart - fEnd) * Math.exp(-t * sweepK)) * p;
+            ph += 2 * Math.PI * instF / SR;
+            ph2 += 2 * Math.PI * instF * 1.62 / SR;
+            const body = Math.sin(ph) * Math.exp(-t * (isPass ? 24 : 18)) * 0.68 + Math.sin(ph2) * Math.exp(-t * 42) * 0.30;
+            // Crisp spherical leather snap (band-limited 850..2400Hz transient crack)
+            const snapOsc = (Math.sin(2 * Math.PI * 1180 * p * t) * 0.45 + Math.sin(2 * Math.PI * 1860 * p * t) * 0.25) * Math.exp(-t * (isBounce ? 180 : 115));
+            const r = rnd() * Math.exp(-t * (isBounce ? 115 : 88));
+            lp = lp * 0.42 + r * 0.58;
+            lp2 = lp2 * 0.72 + lp * 0.28;
+            const leatherNoise = (lp - lp2) * (isBounce ? 0.45 : (isPass ? 1.15 : 1.55));
+            const s = (body + snapOsc + leatherNoise) * (1 - Math.exp(-t * 3200));
+            c0[i] = s; c1[i] = s;
+          }
+        } else if (kind === 'bball_bounce') {
+          let ph = 0, lp = 0, lp2 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const f = (86 + 115 * Math.exp(-t * 68)) * p;
+            ph += 2 * Math.PI * f / SR;
+            const rubber = Math.sin(ph) * Math.exp(-t * 24) * 0.65;
+            const wood = Math.sin(2 * Math.PI * 265 * p * t) * Math.exp(-t * 52) * 0.28;
+            const r = rnd() * Math.exp(-t * 145);
+            lp = lp * 0.44 + r * 0.56; lp2 = lp2 * 0.76 + lp * 0.24;
+            const tap = (lp - lp2) * 0.85;
+            const s = (rubber + wood + tap) * (1 - Math.exp(-t * 2800));
+            c0[i] = s; c1[i] = s;
+          }
+        } else if (kind === 'net_swish') {
+          // Crisp nylon basketball net swish (1800-4600Hz silky chord brush)
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const env = Math.exp(-Math.pow((t - 0.048) / 0.040, 2)) + 0.55 * Math.exp(-Math.pow((t - 0.125) / 0.056, 2));
+            const r = rnd();
+            b0 = 0.46 * b0 + 0.54 * r;
+            b1 = 0.76 * b1 + 0.24 * b0;
+            const silk = (b0 - b1) * 2.8;
+            const s = silk * env * (1 - Math.exp(-t * 2400)) * 0.92;
+            c0[i] = s; c1[i] = s * 0.92 + (b2 * 0.08); b2 = s;
+          }
+        } else if (kind === 'steel_rim' || kind === 'plexiglass_board' || kind === 'goalpost' || kind === 'dunk_rim_sub') {
+          const isBoard = kind === 'plexiglass_board', isPost = kind === 'goalpost', isDunk = kind === 'dunk_rim_sub';
+          const modes = isBoard ? [[128, 0.52, 26], [268, 0.34, 34]]
+            : isPost ? [[382, 0.44, 6.2], [952, 0.26, 8.8], [1518, 0.14, 12.0]]
+            : isDunk ? [[76, 0.55, 22], [158, 0.36, 28], [442, 0.24, 16]]
+            : [[432, 0.42, 9.5], [1135, 0.24, 14.0], [1840, 0.12, 18.0]];
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            let s = 0;
+            for (const [f, g, d] of modes) s += Math.sin(2 * Math.PI * f * p * t) * Math.exp(-t * d) * g;
+            const s2 = s * (1 - Math.exp(-t * 2400));
+            c0[i] = s2; c1[i] = s2;
+          }
+        } else if (kind === 'grass_step' || kind === 'court_step') {
+          // Warm low-mid cleat on soft earth OR rubber sneaker on maple floor (NO 7kHz fizz!)
+          const isCourt = kind === 'court_step';
+          let ph = 0, b0 = 0, b1 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const f = (isCourt ? (76 + 98 * Math.exp(-t * 85)) : (56 + 64 * Math.exp(-t * 72))) * p;
+            ph += 2 * Math.PI * f / SR;
+            const thump = Math.sin(ph) * Math.exp(-t * (isCourt ? 48 : 38)) * 0.64;
+            const woodBody = isCourt ? Math.sin(2 * Math.PI * 330 * p * t) * Math.exp(-t * 68) * 0.20 : 0;
+            const r = rnd() * Math.exp(-t * (isCourt ? 130 : 75));
+            b0 = 0.76 * b0 + 0.24 * r;
+            b1 = 0.90 * b1 + 0.10 * b0;
+            const grit = (b0 - b1) * (isCourt ? 0.55 : 0.78);
+            const s = (thump + woodBody + grit) * (1 - Math.exp(-t * 2200));
+            c0[i] = s; c1[i] = s;
+          }
+        } else if (kind === 'music_kick') {
+          let ph = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const f = 46 + 76 * Math.exp(-t * 36);
+            ph += 2 * Math.PI * f / SR;
+            const sub = Math.sin(ph) * Math.exp(-t * 9.5);
+            const warm = Math.tanh(sub * 1.15) * (1 - Math.exp(-t * 1800)) * 0.85;
+            c0[i] = warm; c1[i] = warm;
+          }
+        } else if (kind === 'music_snare') {
+          let b0 = 0, b1 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const body = Math.sin(2 * Math.PI * (165 + 75 * Math.exp(-t * 48)) * t) * Math.exp(-t * 24) * 0.40;
+            const r = rnd() * Math.exp(-t * 19);
+            b0 = 0.44 * b0 + 0.56 * r; b1 = 0.74 * b1 + 0.26 * b0;
+            const snare = (b0 - b1) * 1.15;
+            const s = (body + snare) * (1 - Math.exp(-t * 2800)) * 0.85;
+            c0[i] = s; c1[i] = s * 0.95 + (b1 * 0.05);
+          }
+        } else if (kind === 'music_hat') {
+          const isOpen = Boolean(opts && opts.open);
+          let b0 = 0, b1 = 0;
+          for (let i = 0; i < nF; i++) {
+            const t = i / SR;
+            const env = Math.exp(-t * (isOpen ? 16 : 58)) * (1 - Math.exp(-t * 2800));
+            const r = rnd();
+            b0 = 0.54 * b0 + 0.46 * r; b1 = 0.78 * b1 + 0.22 * b0;
+            const s = (b0 - b1) * env * 0.65;
+            c0[i] = s; c1[i] = s;
+          }
+        } else if (kind === 'rhodes_chord') {
+          // Authentic Neo-Soul Fender Rhodes Mark I (Soft Tine Bell + Bark Harmonics + Stereo Vibrato)
+          const chords = [
+            [220.00, 261.63, 329.63, 392.00, 493.88],
+            [174.61, 220.00, 261.63, 329.63, 392.00],
+            [196.00, 261.63, 293.66, 329.63, 493.88],
+            [196.00, 246.94, 293.66, 329.63, 440.00],
           ];
-          let lp1 = 0, lp2 = 0, hpPrev = 0, hpOut = 0;
-          const delayGrass = Math.floor(SR * 0.0022);
-          const tmp = new Float32Array(nF);
+          const freqs = chords[(opts && opts.chordIdx) || 0] || chords[0];
           for (let i = 0; i < nF; i++) {
             const t = i / SR;
-            const squeeze = 1 + (isBounce ? 0.08 : 0.18) * Math.exp(-t * 88);
-            const tEff = t * squeeze;
-            let body = 0;
-            for (const [m, a, d] of modes) {
-              body += Math.sin(2 * Math.PI * fBase * p * m * tEff) * a * Math.exp(-t * d * (isPass ? 1.35 : 1.0));
+            const att = 1 - Math.exp(-t * 85), rel = Math.exp(-t * 1.9);
+            const trem = 0.88 + 0.12 * Math.sin(2 * Math.PI * 3.4 * t);
+            let l = 0, r = 0;
+            for (let k = 0; k < freqs.length; k++) {
+              const f = freqs[k], w = 0.28 - k * 0.032;
+              const fm = 0.42 * Math.exp(-t * 28) * Math.sin(2 * Math.PI * f * 6.99 * t);
+              const tone = (Math.sin(2 * Math.PI * f * t + fm) * 0.82 + Math.sin(4 * Math.PI * f * t) * 0.14 * Math.exp(-t * 4.5)) * w;
+              const pan = (k / (freqs.length - 1) - 0.5) * 0.48;
+              l += tone * (1 - Math.max(0, pan));
+              r += tone * (1 - Math.max(0, -pan));
             }
-            body *= (1 - Math.exp(-t * 3400));
-            const w = rnd();
-            const nDecay = isBounce ? 115 : (isPass ? 205 : 165);
-            const raw = w * Math.exp(-t * nDecay);
-            lp1 = lp1 * (isBounce ? 0.42 : 0.34) + raw * (isBounce ? 0.58 : 0.66);
-            lp2 = lp2 * 0.38 + lp1 * 0.62;
-            hpOut = 0.76 * (hpOut + lp2 - hpPrev); hpPrev = lp2;
-            const snapMod = 0.78 + 0.22 * Math.sin(2 * Math.PI * 1240 * p * t);
-            const click = (Math.tanh(hpOut * (isBounce ? 3.4 : 4.2)) * (isBounce ? 0.64 : 0.84) * snapMod + Math.exp(-t * 880) * 0.24) * (1 - Math.exp(-t * 5000));
-            tmp[i] = (body * (isBounce ? 0.48 : 0.54) + click * 0.92) * pw;
+            c0[i] = Math.tanh(l * att * rel * trem * 1.1) * 0.72;
+            c1[i] = Math.tanh(r * att * rel * (1.76 - trem) * 1.1) * 0.72;
           }
-          for (let i = 0; i < nF; i++) {
-            const refl = i >= delayGrass ? tmp[i - delayGrass] * 0.20 : 0;
-            c0[i] = tmp[i] + refl * 0.86;
-            c1[i] = tmp[i] + refl * 1.12;
-          }
-        } else if (spec.kind === 'hoops_bounce' || spec.kind === 'hoops_shot_release') {
-          const isRel = spec.kind === 'hoops_shot_release';
-          // 1. Tight composite ball cavity ("poing!" 218, 436, 650, 980Hz) + 2. Crisp maple panel tap (112, 238, 440Hz)
-          const ballModes = [[218 * p, 0.34, 34], [436 * p, 0.28, 48], [652 * p, 0.22, 68], [1040 * p, 0.14, 110]];
-          const woodModes = isRel ? [] : [[114 * p, 0.24, 68], [238 * p, 0.28, 72], [440 * p, 0.20, 95]];
-          let lp = 0, hpP = 0, hpO = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            let sBall = 0, sWood = 0;
-            const tSq = t * (1 + 0.12 * Math.exp(-t * 98));
-            for (const [f, a, d] of ballModes) sBall += Math.sin(2 * Math.PI * f * tSq) * a * Math.exp(-t * d);
-            for (const [f, a, d] of woodModes) sWood += Math.sin(2 * Math.PI * f * t) * a * Math.exp(-t * d);
-            const flap = rnd() * Math.exp(-t * (isRel ? 230 : 280));
-            lp = lp * 0.34 + flap * 0.66;
-            hpO = 0.80 * (hpO + lp - hpP); hpP = lp;
-            const snap = Math.tanh(hpO * 4.0) * 0.82 * (1 - Math.exp(-t * 5400));
-            const s = (sBall * (isRel ? 0.66 : 0.72) + sWood * 0.56 + snap) * (1 - Math.exp(-t * 3800));
-            c0[i] = s; c1[i] = s * 0.96 + snap * 0.08;
-          }
-        } else if (spec.kind === 'nylon_swish') {
-          // 3-Stage Warm Physical Braided Nylon Net Traversal (rich 1.6-5.5kHz cord shimmer, zero harsh 9kHz hiss!)
-          let f1L = 0, f1R = 0, f2L = 0, f2R = 0, hpPL = 0, hpPR = 0, hpOL = 0, hpOR = 0, whipLP = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const stage1 = Math.exp(-Math.pow((t - 0.016) / 0.014, 2)) * 0.58 * (1 - Math.exp(-t * 1600));
-            const stage2 = Math.exp(-Math.pow((t - 0.076) / 0.042, 2)) * (0.78 + 0.22 * Math.sin(2 * Math.PI * 58 * p * t));
-            const stage3 = Math.exp(-Math.pow((t - 0.165) / 0.036, 2)) * 0.54;
-            const env = stage1 + stage2 + stage3;
-            const wL = rnd(), wR = rnd();
-            f1L = f1L * 0.42 + wL * 0.58; f1R = f1R * 0.42 + wR * 0.58;
-            f2L = f2L * 0.36 + f1L * 0.64; f2R = f2R * 0.36 + f1R * 0.64;
-            hpOL = 0.84 * (hpOL + f2L - hpPL); hpPL = f2L;
-            hpOR = 0.84 * (hpOR + f2R - hpPR); hpPR = f2R;
-            whipLP = whipLP * 0.48 + rnd() * 0.52;
-            const cordWhip = whipLP * Math.exp(-Math.pow((t - 0.155) / 0.015, 2)) * 0.42;
-            c0[i] = (hpOL * env * 0.88 + cordWhip) * 0.78;
-            c1[i] = (hpOR * env * 0.88 - cordWhip * 0.35 + whipLP * Math.exp(-Math.pow((t - 0.16) / 0.016, 2)) * 0.34) * 0.78;
-          }
-        } else if (spec.kind === 'slam_dunk' || spec.kind === 'rim_clang' || spec.kind === 'backboard_hit' || spec.kind === 'goalpost_hit') {
-          const isDunk = spec.kind === 'slam_dunk', isRim = spec.kind === 'rim_clang';
-          const isBoard = spec.kind === 'backboard_hit', isPost = spec.kind === 'goalpost_hit';
-          const modes = isBoard
-            ? [[148, 0.24, 42], [295, 0.34, 44], [585, 0.30, 56], [1120, 0.22, 86], [1980, 0.14, 130]]
-            : isPost
-            ? [[386, 0.36, 6.2], [744, 0.26, 8.8], [1295, 0.20, 12], [2115, 0.14, 18], [3360, 0.08, 28]]
-            : isDunk
-            ? [[152, 0.22, 34], [326, 0.30, 26], [690, 0.28, 32], [1460, 0.24, 42], [2580, 0.18, 56], [3920, 0.12, 76]]
-            : [[206, 0.32, 16], [418, 0.26, 20], [848, 0.18, 28], [1485, 0.13, 38], [2410, 0.08, 56]];
-          let lp = 0, hpP = 0, hpO = 0, swP = 0, swO = 0, swLP = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            let ring = 0;
-            for (const [f, a, d] of modes) {
-              const seamBeat = isPost ? (1 + 0.18 * Math.sin(2 * Math.PI * 1.9 * t)) : 1;
-              ring += Math.sin(2 * Math.PI * f * p * t) * a * Math.exp(-t * d) * seamBeat;
-            }
-            // Tight sub impact (<25ms) + steel rim spring latch + immediate nylon net blast
-            const glassSub = (isDunk || isBoard) ? Math.tanh(Math.sin(2 * Math.PI * (isDunk ? 84 : 96) * p * t) * 1.25) * Math.exp(-t * (isDunk ? 52 : 62)) * (isDunk ? 0.22 : 0.16) : 0;
-            const springSnap = isDunk ? (Math.sin(2 * Math.PI * 580 * t) * 0.28 + Math.sin(2 * Math.PI * 1240 * t) * 0.18) * Math.exp(-Math.pow((t - 0.072) / 0.018, 2)) : 0;
-            const hitBurst = rnd() * Math.exp(-t * 190);
-            lp = lp * 0.28 + hitBurst * 0.72;
-            hpO = 0.84 * (hpO + lp - hpP); hpP = lp;
-            const crack = hpO * (isBoard ? 0.94 : 1.05) * (1 - Math.exp(-t * 5400));
-            let swish = 0;
-            if (isDunk && t > 0.036) {
-              const st = t - 0.036;
-              swLP = swLP * 0.42 + rnd() * 0.58;
-              swO = 0.84 * (swO + swLP - swP); swP = swO;
-              swish = swO * Math.exp(-Math.pow((st - 0.078) / 0.056, 2)) * 0.62;
-            }
-            c0[i] = (ring * 0.66 + glassSub + crack + springSnap + swish) * 0.82;
-            c1[i] = (ring * 0.63 + glassSub + crack * 0.95 - springSnap * 0.6 + swish * 0.88) * 0.82;
-          }
-        } else if (spec.kind === 'slide_tackle') {
-          // Crisp Stadium Grass Shearing + Cleat Spray + Tight Turf Cushion
-          let fL = 0, fR = 0, gL = 0, gR = 0, hpPL = 0, hpPR = 0, hpOL = 0, hpOR = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const body = Math.sin(2 * Math.PI * 104 * p * t) * Math.exp(-t * 72) * 0.18
-                       + Math.sin(2 * Math.PI * 224 * p * t) * Math.exp(-t * 68) * 0.18;
-            const cleatBite = rnd() * Math.exp(-t * 145) * 0.74;
-            const glideEnv = (Math.sin(clamp(t / 0.44, 0, 1) * Math.PI) * Math.exp(-Math.max(0, t - 0.11) * 5.2)) + Math.exp(-t * 48) * 0.36;
-            const blades = 0.62 + 0.38 * Math.sin(2 * Math.PI * 52 * t + 0.4 * Math.sin(2 * Math.PI * 13 * t));
-            const r1 = rnd(), r2 = rnd();
-            fL = fL * 0.34 + r1 * 0.66; fR = fR * 0.34 + r2 * 0.66;
-            hpOL = 0.82 * (hpOL + fL - hpPL); hpPL = fL;
-            hpOR = 0.82 * (hpOR + fR - hpPR); hpPR = fR;
-            gL = gL * 0.50 + hpOL * 0.50;
-            gR = gR * 0.50 + hpOR * 0.50;
-            c0[i] = (body + cleatBite + (gL * 0.68 + hpOL * 0.32) * glideEnv * blades) * (1 - Math.exp(-t * 3800)) * 0.82;
-            c1[i] = (body + cleatBite * 0.92 + (gR * 0.68 + hpOR * 0.32) * glideEnv * blades) * (1 - Math.exp(-t * 3800)) * 0.82;
-          }
-        } else if (spec.kind === 'keeper_save') {
-          // Viscous latex foam palm slap + crisp glove snap + compressed football body
-          let lp = 0, hpP = 0, hpO = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const ball = (Math.sin(2 * Math.PI * 124 * p * t) * 0.34 + Math.sin(2 * Math.PI * 265 * p * t) * 0.24) * Math.exp(-t * 34);
-            const slapEnv = Math.exp(-Math.pow((t - 0.006) / 0.011, 2)) + 0.54 * Math.exp(-Math.pow((t - 0.042) / 0.017, 2));
-            lp = lp * 0.34 + rnd() * 0.66;
-            hpO = 0.78 * (hpO + lp - hpP); hpP = lp;
-            const latex = (hpO * 0.65 + lp * 0.35) * slapEnv * 0.84;
-            c0[i] = (ball + latex) * (1 - Math.exp(-t * 3200)) * 0.80;
-            c1[i] = (ball + latex * 0.94) * (1 - Math.exp(-t * 3200)) * 0.80;
-          }
-        } else if (spec.kind === 'steal_swipe') {
-          let lp = 0, hpP = 0, hpO = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const leather = Math.sin(2 * Math.PI * 224 * p * t) * Math.exp(-t * 48) * 0.42;
-            lp = lp * 0.34 + rnd() * 0.66;
-            hpO = 0.80 * (hpO + lp - hpP); hpP = lp;
-            const snap = Math.tanh(hpO * 3.6) * Math.exp(-t * 145) * 0.72 * (1 - Math.exp(-t * 4500));
-            c0[i] = (leather + snap) * 0.80; c1[i] = c0[i];
-          }
-        } else if (spec.kind === 'air_swoosh') {
-          let lp = 0, hpP = 0, hpO = 0, lS = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR, env = Math.sin(clamp(t / 0.17, 0, 1) * Math.PI);
-            lp = lp * 0.52 + rnd() * 0.48;
-            hpO = 0.88 * (hpO + lp - hpP); hpP = lp;
-            lS = lS * 0.54 + rnd() * 0.46;
-            c0[i] = (hpO * 0.84 + lS * 0.16) * env * 0.54;
-            c1[i] = (hpO * 0.84 - lS * 0.16) * env * 0.54;
-          }
-        } else if (spec.kind === 'grass_step' || spec.kind === 'court_step') {
-          const isCourt = spec.kind === 'court_step';
-          let lp = 0, hpP = 0, hpO = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const wood = (Math.sin(2 * Math.PI * (isCourt ? 192 : 144) * p * t) * 0.18 + Math.sin(2 * Math.PI * (isCourt ? 385 : 270) * p * t) * 0.20) * Math.exp(-t * (isCourt ? 92 : 84));
-            lp = lp * (isCourt ? 0.28 : 0.34) + rnd() * (isCourt ? 0.72 : 0.66);
-            hpO = 0.82 * (hpO + lp - hpP); hpP = lp;
-            const sole = (hpO * 0.68 + lp * 0.32) * Math.exp(-t * (isCourt ? 145 : 95)) * (isCourt ? 0.72 : 0.68);
-            const microChirp = isCourt ? Math.sin(2 * Math.PI * 2240 * p * t) * Math.exp(-t * 175) * 0.14 : 0;
-            c0[i] = (wood + sole + microChirp) * (1 - Math.exp(-t * 3600)); c1[i] = c0[i];
-          }
-        } else if (spec.kind === 'stick_slip_squeak') {
-          // Physical Rubber-on-Polyurethane Stick-Slip Chirp (Double short clean basketball cut!)
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const e1 = Math.exp(-Math.pow((t - 0.036) / 0.022, 2));
-            const e2 = 0.72 * Math.exp(-Math.pow((t - 0.105) / 0.024, 2));
-            const f1 = (2050 + 420 * Math.sin(2 * Math.PI * 16 * t)) * p;
-            const f2 = (1820 + 280 * Math.cos(2 * Math.PI * 14 * t)) * p;
-            // Stick-slip harmonic wave (tanh-softened odd harmonics, warm and organic!)
-            const s1 = Math.tanh((Math.sin(2 * Math.PI * f1 * t) + 0.32 * Math.sin(2 * Math.PI * f1 * 2.02 * t)) * 1.3) * e1;
-            const s2 = Math.tanh((Math.sin(2 * Math.PI * f2 * t) + 0.28 * Math.sin(2 * Math.PI * f2 * 2.01 * t)) * 1.2) * e2;
-            const micro = (Math.sin(2 * Math.PI * f1 * 1.48 * t) * 0.14 + rnd() * 0.06) * (e1 + e2);
-            c0[i] = (s1 + s2 + micro) * 0.46;
-            c1[i] = (s1 * 0.94 + s2 * 1.04 + micro) * 0.46;
-          }
-        } else if (spec.kind === 'music_kick') {
+        } else if (kind === 'moog_bass') {
+          const bassF = [55.00, 43.65, 65.41, 49.00][(opts && opts.chordIdx) || 0] || 55.00;
           let lp = 0;
           for (let i = 0; i < nF; i++) {
             const t = i / SR;
-            const ph = 2 * Math.PI * (48 * t + (84 / 36) * (1 - Math.exp(-36 * t)));
-            const sub = Math.tanh(Math.sin(ph) * 1.45) * Math.exp(-t * 10.2);
-            lp = lp * 0.36 + rnd() * 0.64;
-            const transient = lp * Math.exp(-t * 280) * 0.34;
-            const s = (sub * 0.84 + transient) * (1 - Math.exp(-t * 3200));
+            const env = (1 - Math.exp(-t * 180)) * Math.exp(-t * 4.8);
+            const raw = Math.sin(2 * Math.PI * bassF * t) * 0.65 + Math.sin(4 * Math.PI * bassF * t) * 0.45 * Math.exp(-t * 5.0) + Math.sin(6 * Math.PI * bassF * t) * 0.24 * Math.exp(-t * 9.0);
+            lp = lp * 0.54 + raw * 0.46;
+            const s = Math.tanh(lp * 1.35) * env * 0.88;
             c0[i] = s; c1[i] = s;
           }
-        } else if (spec.kind === 'music_snare') {
-          let n1 = 0, n2 = 0, hpP = 0, hp = 0;
+        } else if (kind === 'marimba_pluck') {
+          const notes = [659.25, 523.25, 587.33, 493.88][(opts && opts.chordIdx) || 0] || 659.25;
           for (let i = 0; i < nF; i++) {
             const t = i / SR;
-            const body = Math.sin(2 * Math.PI * (174 * t + (90 / 40) * (1 - Math.exp(-40 * t)))) * 0.46 * Math.exp(-t * 20) + Math.sin(2 * Math.PI * 336 * t) * 0.22 * Math.exp(-t * 32);
-            const w1 = rnd(), w2 = rnd();
-            n1 = n1 * 0.26 + w1 * 0.74; n2 = n2 * 0.26 + w2 * 0.74;
-            hp = 0.82 * (hp + n1 - hpP); hpP = n1;
-            const snap = (hp * 0.56 + n2 * 0.24) * Math.exp(-t * 16) * (1 - Math.exp(-t * 3400));
-            c0[i] = (body + snap * 0.85) * 0.74;
-            c1[i] = (body + snap * 0.92 + (n2 - n1) * 0.14 * Math.exp(-t * 16)) * 0.74;
-          }
-        } else if (spec.kind === 'music_hat') {
-          const dec = spec.open ? 13 : 50;
-          let hpP = 0, hp = 0;
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const m = Math.sin(2 * Math.PI * 3340 * t) * Math.sin(2 * Math.PI * 5290 * t) + rnd() * 0.88;
-            hp = 0.86 * (hp + m - hpP); hpP = m;
-            const s = hp * Math.exp(-t * dec) * (1 - Math.exp(-t * 5000)) * 0.42;
-            c0[i] = s; c1[i] = s * 0.94;
-          }
-        } else if (spec.kind === 'music_bass') {
-          const roots = [55.00, 43.65, 65.41, 49.00];
-          const f = roots[spec.chordIdx % roots.length];
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const atk = 1 - Math.exp(-t * 140), env = Math.exp(-t * 3.8);
-            const rel = t > (durSec - 0.05) ? clamp((durSec - t) / 0.05, 0, 1) : 1;
-            // Warm moog-style punchy analog bass (fundamental + 2nd + filtered 3rd harmonic)
-            const wave = Math.sin(2 * Math.PI * f * t) * 0.76 + Math.sin(2 * Math.PI * f * 2 * t) * (0.28 + 0.18 * Math.exp(-t * 18)) + Math.sin(2 * Math.PI * f * 3 * t) * 0.12 * Math.exp(-t * 24);
-            const s = Math.tanh(wave * 1.35) * 0.72 * atk * env * rel;
+            const env = (1 - Math.exp(-t * 240)) * Math.exp(-t * 8.5);
+            const fm = 0.25 * Math.exp(-t * 36) * Math.sin(2 * Math.PI * notes * 3.98 * t);
+            const s = (Math.sin(2 * Math.PI * notes * t + fm) * 0.78 + Math.sin(4 * Math.PI * notes * t) * 0.18 * Math.exp(-t * 22)) * env * 0.76;
             c0[i] = s; c1[i] = s;
-          }
-        } else if (spec.kind === 'music_rhodes') {
-          const CHORDS = [
-            [220.00, 261.63, 329.63, 392.00, 493.88], // Am9
-            [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj7
-            [196.00, 261.63, 293.66, 329.63, 493.88], // Cmaj9
-            [196.00, 246.94, 293.66, 329.63, 440.00], // G13
-          ];
-          const notes = CHORDS[spec.chordIdx % CHORDS.length];
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const atk = 1 - Math.exp(-t * 120), rel = t > (durSec - 0.16) ? clamp((durSec - t) / 0.16, 0, 1) : 1;
-            const tine = Math.exp(-t * 15), warm = Math.exp(-t * 2.0);
-            let L = 0, R = 0;
-            for (let k = 0; k < notes.length; k++) {
-              const f = notes[k], pan = (k / (notes.length - 1)) * 0.56 - 0.28;
-              const fmL = Math.sin(2 * Math.PI * f * 7.0 * t) * tine * 1.45;
-              const fmR = Math.sin(2 * Math.PI * f * 7.01 * t) * tine * 1.45;
-              const vL = (Math.sin(2 * Math.PI * f * 0.9986 * t + fmL) + 0.24 * Math.sin(2 * Math.PI * f * 2 * t)) * warm * 0.20;
-              const vR = (Math.sin(2 * Math.PI * f * 1.0014 * t + fmR) + 0.24 * Math.sin(2 * Math.PI * f * 2 * t)) * warm * 0.20;
-              L += vL * (1 - pan); R += vR * (1 + pan);
-            }
-            c0[i] = L * atk * rel; c1[i] = R * atk * rel;
-          }
-        } else if (spec.kind === 'music_pluck') {
-          const PLUCKS = [659.25, 523.25, 587.33, 493.88];
-          const f = PLUCKS[spec.chordIdx % PLUCKS.length];
-          for (let i = 0; i < nF; i++) {
-            const t = i / SR;
-            const atk = 1 - Math.exp(-t * 320), env = Math.exp(-t * 9.5);
-            const rel = t > (durSec - 0.04) ? clamp((durSec - t) / 0.04, 0, 1) : 1;
-            const m = Math.sin(2 * Math.PI * f * 3.0 * t) * Math.exp(-t * 28) * 1.2;
-            const s = Math.sin(2 * Math.PI * f * t + m) * 0.55 * atk * env * rel;
-            c0[i] = s * 0.95; c1[i] = s * 1.05;
           }
         }
-
-        const src = ctx.createBufferSource();
-        src.buffer = buf; src.connect(dest); src.start(0);
+        return [c0, c1];
       };
     })()`
   });
@@ -633,39 +700,89 @@ server.listen(PORT, '127.0.0.1', async () => {
   let written = 0;
   for (const rec of RECIPES) {
     const wavB64 = await send('Runtime.evaluate', {
-      returnByValue: true, awaitPromise: true,
+      returnByValue: true,
+      awaitPromise: true,
       expression: `(async () => {
         const rec = ${JSON.stringify(rec)};
-        const SR = 44100, totalFrames = Math.floor(rec.dur * SR);
+        const SR = 44100;
+        const totalFrames = Math.ceil(rec.dur * SR);
         const off = new OfflineAudioContext(2, totalFrames, SR);
+        const mixDest = off.createGain();
+        if (rec.lpCut) {
+          const mLp = off.createBiquadFilter();
+          mLp.type = 'lowpass';
+          mLp.frequency.value = rec.lpCut;
+          mLp.Q.value = 0.65;
+          mixDest.connect(mLp);
+          mLp.connect(off.destination);
+        } else {
+          mixDest.connect(off.destination);
+        }
 
-        const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = rec.subHp || 48;
-        const dip = off.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 285; dip.Q.value = 0.85; dip.gain.value = rec.boxDip || -2.0;
-        const pres = off.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 2400; pres.Q.value = 0.75; pres.gain.value = rec.presence || 1.8;
-        const air = off.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 5000; air.gain.value = rec.airShelf || 0.8;
-        const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = rec.lp || 12000; lp.Q.value = 0.65;
-        hp.connect(dip); dip.connect(pres); pres.connect(air); air.connect(lp); lp.connect(off.destination);
-
-        if (rec.synth) window.__synthPhysics(off, hp, rec.synth, rec.dur);
-
+        // Layer 1: Onset-trimmed real field recordings
         for (const lyr of (rec.layers || [])) {
-          const srcBuf = window.__raw[lyr.key], meta = window.__meta[lyr.key] || { onsetSec: 0, peakSec: 0 };
-          const src = off.createBufferSource(); src.buffer = srcBuf; src.playbackRate.value = lyr.rate || 1.0;
+          const buf = window.__STEMS[lyr.key];
+          if (!buf) continue;
+          const src = off.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = lyr.rate || 1.0;
+
           let node = src;
-          if (lyr.hp) { const f = off.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = lyr.hp; node.connect(f); node = f; }
-          if (lyr.lp) { const f = off.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lyr.lp; node.connect(f); node = f; }
-          const g = off.createGain(), st = lyr.delay || 0;
-          const offS = lyr.offsetSec === 'auto' ? meta.onsetSec : Number(lyr.offsetSec || 0);
-          const pd = Math.min(lyr.maxDur || rec.dur, Math.max(0.03, srcBuf.duration - offS));
-          if (lyr.fadeIn) { g.gain.setValueAtTime(0.001, st); g.gain.linearRampToValueAtTime(lyr.gain, st + lyr.fadeIn); }
-          else g.gain.setValueAtTime(lyr.gain, st);
-          if (lyr.fadeOut) { const fe = Math.max(st + 0.02, st + pd - lyr.fadeOut); g.gain.setValueAtTime(lyr.gain, fe); g.gain.linearRampToValueAtTime(0.0001, st + pd); }
-          node.connect(g); g.connect(hp); src.start(st, offS, pd);
+          if (lyr.hp) {
+            const f = off.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = lyr.hp; f.Q.value = 0.68;
+            node.connect(f); node = f;
+          }
+          if (lyr.lp) {
+            const f = off.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lyr.lp; f.Q.value = 0.70;
+            node.connect(f); node = f;
+          }
+
+          let offS = 0;
+          const baseOnset = window.__ONSETS[lyr.key] || 0;
+          if (lyr.trimStart === 'onset') offS = baseOnset;
+          else if (typeof lyr.trimStart === 'string' && lyr.trimStart.startsWith('onset+')) {
+            offS = baseOnset + parseFloat(lyr.trimStart.slice(6));
+          } else if (typeof lyr.trimStart === 'number') {
+            offS = lyr.trimStart;
+          }
+          offS = Math.min(Math.max(0, buf.duration - 0.04), offS);
+
+          const st = lyr.delay || 0;
+          const pd = Math.min(lyr.maxDur || rec.dur, Math.max(0.02, buf.duration - offS));
+          const fadeIn = lyr.fadeIn !== undefined ? lyr.fadeIn : 0.002;
+          const g = off.createGain();
+          if (fadeIn > 0.0005) {
+            g.gain.setValueAtTime(0.0001, st);
+            g.gain.linearRampToValueAtTime(lyr.gain, st + fadeIn);
+          } else {
+            g.gain.setValueAtTime(lyr.gain, st);
+          }
+          if (lyr.fadeOut) {
+            const fe = Math.max(st + 0.015, st + pd - lyr.fadeOut);
+            g.gain.setValueAtTime(lyr.gain, fe);
+            g.gain.linearRampToValueAtTime(0.0001, st + pd);
+          }
+          node.connect(g); g.connect(mixDest);
+          src.start(st, offS, pd);
+        }
+
+        // Layer 2: Physical modal accent (adds tight leather snap, wood body or Rhodes harmonies)
+        if (rec.modal) {
+          const [m0, m1] = window.__synthModal(rec.modal.kind, rec.modal, totalFrames, SR);
+          const mBuf = off.createBuffer(2, totalFrames, SR);
+          mBuf.getChannelData(0).set(m0);
+          mBuf.getChannelData(1).set(m1);
+          const mSrc = off.createBufferSource(); mSrc.buffer = mBuf;
+          const mGain = off.createGain(); mGain.gain.value = rec.modal.gain !== undefined ? rec.modal.gain : 1.0;
+          mSrc.connect(mGain); mGain.connect(mixDest);
+          mSrc.start(0);
         }
 
         const rendered = await off.startRendering();
-        const ch0 = rendered.getChannelData(0), ch1 = rendered.getChannelData(1);
+        const ch0 = new Float32Array(rendered.getChannelData(0));
+        const ch1 = new Float32Array(rendered.getChannelData(1));
 
+        // Seamless equal-power loop for stadium/arena ambience beds
         if (rec.seamlessLoop) {
           const cf = Math.floor(SR * 0.45);
           for (let i = 0; i < cf; i++) {
@@ -675,25 +792,18 @@ server.listen(PORT, '127.0.0.1', async () => {
           }
         }
 
-        // L/R RMS Center Balance
-        let sL2 = 1e-8, sR2 = 1e-8;
-        for (let i = 0; i < totalFrames; i++) { sL2 += ch0[i] * ch0[i]; sR2 += ch1[i] * ch1[i]; }
-        const rL = Math.sqrt(sL2 / totalFrames), rR = Math.sqrt(sR2 / totalFrames), rA = 0.5 * (rL + rR);
-        const bL = Math.max(0.76, Math.min(1.32, rA / Math.max(1e-6, rL))), bR = Math.max(0.76, Math.min(1.32, rA / Math.max(1e-6, rR)));
-        for (let i = 0; i < totalFrames; i++) { ch0[i] *= bL; ch1[i] *= bR; }
-
-        // Diffused 4-Channel Householder FDN (Arena vs Open Stadium acoustic profiles)
+        // Diffused 4-Channel Householder FDN spatial tail (gentle room, ZERO boxy slapback)
         const roomAmt = rec.room || 0;
         const lOut = new Float32Array(totalFrames), rOut = new Float32Array(totalFrames);
         const isSt = rec.roomType === 'stadium';
         const fdnDel = isSt ? [1499, 2111, 2903, 3821] : [683, 1181, 1747, 2389];
-        const dampA = isSt ? 0.52 : 0.36;
-        const fbGain = isSt ? 0.48 : 0.58;
+        const dampA = isSt ? 0.58 : 0.42;
+        const fbGain = isSt ? 0.45 : 0.54;
         const fdnBufs = fdnDel.map(n => new Float32Array(n)), fdnPtr = [0, 0, 0, 0], fdnLp = [0, 0, 0, 0];
-        const wideTap = rec.stereoWide ? Math.floor(SR * 0.0075) : 0;
+        const wideTap = rec.stereoWide ? Math.floor(SR * 0.0065) : 0;
 
         for (let i = 0; i < totalFrames; i++) {
-          let l = ch0[i], r = wideTap && i >= wideTap ? (ch1[i] * 0.88 + ch0[i - wideTap] * 0.12) : ch1[i];
+          let l = ch0[i], r = wideTap && i >= wideTap ? (ch1[i] * 0.90 + ch0[i - wideTap] * 0.10) : ch1[i];
           if (roomAmt > 0) {
             const dO = [0, 0, 0, 0]; let sum = 0;
             for (let k = 0; k < 4; k++) {
@@ -702,10 +812,10 @@ server.listen(PORT, '127.0.0.1', async () => {
               dO[k] = fdnLp[k]; sum += fdnLp[k];
             }
             const mIn = 0.5 * (ch0[i] + ch1[i]);
-            l += ((dO[0] - dO[1] + dO[2] - dO[3]) * 0.54) * roomAmt;
-            r += ((dO[0] + dO[1] - dO[2] - dO[3]) * 0.54) * roomAmt;
+            l += ((dO[0] - dO[1] + dO[2] - dO[3]) * 0.48) * roomAmt;
+            r += ((dO[0] + dO[1] - dO[2] - dO[3]) * 0.48) * roomAmt;
             for (let k = 0; k < 4; k++) {
-              fdnBufs[k][fdnPtr[k]] = (dO[k] - 0.5 * sum) * fbGain + mIn * (k < 2 ? 0.50 : 0.40);
+              fdnBufs[k][fdnPtr[k]] = (dO[k] - 0.5 * sum) * fbGain + mIn * 0.42;
               fdnPtr[k] = (fdnPtr[k] + 1) % fdnDel[k];
             }
           }
@@ -713,13 +823,43 @@ server.listen(PORT, '127.0.0.1', async () => {
         }
 
         if (!rec.seamlessLoop) {
-          const tail = Math.min(Math.floor(SR * 0.024), Math.floor(totalFrames * 0.12));
+          const tail = Math.min(Math.floor(SR * 0.022), Math.floor(totalFrames * 0.12));
           for (let i = 0; i < tail; i++) { const w = i / tail, idx = totalFrames - 1 - i; lOut[idx] *= w; rOut[idx] *= w; }
         }
 
-        let pk = 1e-4;
-        for (let i = 0; i < totalFrames; i++) { pk = Math.max(pk, Math.abs(lOut[i]), Math.abs(rOut[i])); }
-        const tNorm = Math.min(0.82, rec.norm || 0.82), sat = rec.sat || 1.03, normSat = Math.tanh(sat);
+        // Remove DC offset cleanly
+        let dcL = 0, dcR = 0;
+        for (let i = 0; i < totalFrames; i++) { dcL += lOut[i]; dcR += rOut[i]; }
+        dcL /= totalFrames; dcR /= totalFrames;
+        for (let i = 0; i < totalFrames; i++) { lOut[i] -= dcL; rOut[i] -= dcR; }
+
+        // Exact Peak/RMS Normalizer (ensures crisp loud sports impacts without crushing quiet textures)
+        let maxAbs = 1e-5;
+        for (let i = 0; i < totalFrames; i++) maxAbs = Math.max(maxAbs, Math.abs(lOut[i]), Math.abs(rOut[i]));
+        const ceil = rec.ceil || 0.90;
+        let gainMul;
+        if (rec.peakTarget) {
+          gainMul = rec.peakTarget / maxAbs;
+        } else {
+          const measEnd = rec.isTransient ? Math.min(totalFrames, Math.floor(SR * 0.16)) : totalFrames;
+          const actTh = maxAbs * 0.08;
+          let actSum2 = 0, actN = 0;
+          for (let i = 0; i < measEnd; i++) {
+            const m = 0.5 * (Math.abs(lOut[i]) + Math.abs(rOut[i]));
+            if (m >= actTh) { actSum2 += 0.5 * (lOut[i]*lOut[i] + rOut[i]*rOut[i]); actN++; }
+          }
+          const actRms = Math.sqrt((actSum2 / Math.max(1, actN)) || 1e-8);
+          const targetRms = Math.pow(10, (rec.targetDb || -16.0) / 20);
+          gainMul = Math.min(ceil * 1.4 / maxAbs, targetRms / actRms);
+        }
+        const knee = ceil * 0.80;
+        const softLimit = (x) => {
+          const a = Math.abs(x);
+          if (a <= knee) return x;
+          const over = (a - knee) / (ceil - knee);
+          const comp = knee + (ceil - knee) * Math.tanh(over);
+          return (x < 0 ? -comp : comp);
+        };
 
         const wav = new Uint8Array(44 + totalFrames * 4), dv = new DataView(wav.buffer);
         const wsS = (o, s) => { for (let j = 0; j < s.length; j++) dv.setUint8(o + j, s.charCodeAt(j)); };
@@ -731,8 +871,8 @@ server.listen(PORT, '127.0.0.1', async () => {
 
         let o = 44;
         for (let i = 0; i < totalFrames; i++) {
-          const sl = Math.max(-0.88, Math.min(0.88, (Math.tanh((lOut[i] / pk) * sat) / normSat) * tNorm));
-          const sr = Math.max(-0.88, Math.min(0.88, (Math.tanh((rOut[i] / pk) * sat) / normSat) * tNorm));
+          const sl = Math.max(-0.96, Math.min(0.96, softLimit(lOut[i] * gainMul)));
+          const sr = Math.max(-0.96, Math.min(0.96, softLimit(rOut[i] * gainMul)));
           dv.setInt16(o, sl < 0 ? sl * 0x8000 : sl * 0x7FFF, true);
           dv.setInt16(o + 2, sr < 0 ? sr * 0x8000 : sr * 0x7FFF, true);
           o += 4;
@@ -744,11 +884,13 @@ server.listen(PORT, '127.0.0.1', async () => {
     });
 
     const buf = Buffer.from(wavB64.result.value, 'base64');
-    for (const rel of rec.files) { fs.writeFileSync(path.join(AUDIO_DIR, rel), buf); written++; }
+    for (const rel of rec.files) {
+      fs.writeFileSync(path.join(AUDIO_DIR, rel), buf);
+      written++;
+    }
   }
 
-  console.log(`✓ Authored From-Scratch ${written} Pro Physics 44.1kHz Stereo WAVs (including 16 Music Stems)!`);
-  ws.close(); br.kill(); server.close();
-  try { fs.rmSync(udir, { recursive: true, force: true }); } catch (_) {}
+  console.log(`✓ Authored From-Scratch ${written} Studio Onset-Zeroed Acoustic 44.1kHz Stereo WAVs (including 16 Music Stems)!`);
+  try { ws.close(); br.kill(); server.close(); fs.rmSync(udir, { recursive: true, force: true }); } catch (_) {}
   process.exit(0);
-});
+})();

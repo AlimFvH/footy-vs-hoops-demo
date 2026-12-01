@@ -230,7 +230,7 @@
     if (typeof CharactersGLB !== "undefined" && !CharactersGLB.enabled) return;
     const loader = getLoader();
     if (!loader || !loader.loadGLB) return;
-    const urls = ['/assets/characters/footy10.glb?v=13.0.0-release', '/assets/characters/hoops23.glb?v=13.0.0-release', '/assets/characters/keeper1.glb?v=13.0.0-release'];
+    const urls = ['/assets/characters/footy10.glb?v=14.0.0-release', '/assets/characters/hoops23.glb?v=14.0.0-release', '/assets/characters/keeper1.glb?v=14.0.0-release'];
     urls.forEach(url => {
       if (!modelCache.has(url)) {
         modelCache.set(url, loader.loadGLB(url).catch(e => {
@@ -1715,8 +1715,8 @@
       if (enteringNewAction) {
         this._activeVariantClip = this._cycleVariant(curActionTag, ({
           dunk: ['Anim_2K_SlamDunk', 'Anim_Dunk_V1'],
-          shot: ['Anim_2K_JumpShot'],
-          pass: ['Anim_Shot_V1'],
+          shot: ['Anim_2K_JumpShot', 'Anim_Shot_V1'],
+          pass: ['Punch_Right', 'Punch_Left'],
           blockjump: ['Anim_2K_BlockJump'],
           steal: ['Anim_2K_Steal', 'Anim_Steal_V1'],
           fsteal: ['Anim_FB_Steal'],
@@ -1799,7 +1799,8 @@
         else if (a.kickT > 0) {
           targetPitch = 0.04;
           bio.action = 'pass';
-          this.setAnimation('Anim_Shot_V1', syncRate(0.34, 1.05, 'Anim_Shot_V1'), 0.018, 0.05, enteringNewAction);
+          const cName = this._activeVariantClip || 'Punch_Right';
+          this.setAnimation(cName, syncRate(0.34, 1.05, cName), 0.018, 0.04, enteringNewAction);
         }
         // 4. Interception Lunge / Hand Steal
         else if (a.tackle && (a.tackle.phase === 'lunge' || a.tackle.phase === 'charge' || a.tackle.phase === 'charging')) {
@@ -2226,7 +2227,7 @@
         } else {
           // 3D GLB Mode (Scaled to prominent, heroic, easily readable stature on mobile screens)
           if (isKeeper) {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=13.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=14.0.0-release', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2235,7 +2236,7 @@
             });
             list.push(inst);
           } else if (charSport === 'footy') {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=13.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=14.0.0-release', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2244,7 +2245,7 @@
             });
             list.push(inst);
           } else {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=13.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=14.0.0-release', {
               scale: 2.22,
               skin: c.skin,
               isFooty: false,
@@ -2579,7 +2580,7 @@
       st.setSubject(charId || 'footy', kitId || 'footy_classic', Object.assign({ autoRotate: false, hideShadow: o.hideShadow !== false }, o));
       // Ensure GLB model & kit atlas image finishes uploading
       const loader = getLoader();
-      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=13.0.0-release' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=13.0.0-release' : '/assets/characters/footy10.glb?v=13.0.0-release');
+      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=14.0.0-release' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=14.0.0-release' : '/assets/characters/footy10.glb?v=14.0.0-release');
       if (loader && loader.loadGLB) {
         const master = await loader.loadGLB(url);
         const m = (master && master.clone) ? master.clone() : master;
@@ -2740,7 +2741,7 @@
 
         const isFooty = nextChar === 'footy';
         const isKeeper = nextChar === 'keeper';
-        const url = isKeeper ? '/assets/characters/keeper1.glb?v=13.0.0-release' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=13.0.0-release' : '/assets/characters/footy10.glb?v=13.0.0-release');
+        const url = isKeeper ? '/assets/characters/keeper1.glb?v=14.0.0-release' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=14.0.0-release' : '/assets/characters/footy10.glb?v=14.0.0-release');
 
         // Apply texture immediately if mapped
         const fakeSkin = { id: nextKit };

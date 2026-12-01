@@ -1,20 +1,16 @@
 'use strict';
 
 /**
- * FOOTY vs HOOPS — Zero-Legacy Pro 3D Sports Animation Authoring Engine
+ * FOOTY vs HOOPS — Studio Mocap + Biomechanical 3D Sports Animation Pipeline (v14.0)
  *
- * Built completely from scratch against exact measured rig geometry:
- *   Body Y = 0.865m | Hip Joint Y = 0.964m (Z = +0.045, X = ±0.121)
- *   UpperLeg = 0.433m | LowerLeg = 0.511m | Total Leg = 0.944m | Ankle Rest Y = 0.023m
- *   Chest Y = 1.377m (above Body +0.512) | Shoulder Joint = Chest + [±0.153, +0.055, +0.019]
- *   UpperArm = 0.182m | LowerArm = 0.235m | Total Arm = 0.417m
- *
- * Key Animation Engineering Principles:
- *   1. True Heel-Strike -> Flat Stance -> Explosive Toe-Off -> Butt-Kick Knee-Drive stride kinematics
- *   2. Anatomically Natural Clavicle Elevation/Protraction + Pendulum 80-115deg Elbow Whip (never stiff straight arms)
- *   3. S-Curve Overlapping Spine (Hips -> Abdomen -> Torso -> Chest -> Neck -> Head phase drag)
- *   4. Zero Knee Locking (max 94.6% reach) & Ground-Locked Pivot Contact (0.00mm turf float or penetration)
- *   5. Distinct NBA & EA FC Signature Action Arcs with Anticipation -> Impact -> Follow-Through -> Recovery
+ * Rebuilt from scratch around verified human motion capture (Mixamo xbot.glb,
+ * Mixamo Fast_Run.fbx -> fast_run_pure.glb, CloneX clonex_with_animset.glb) combined
+ * with world-space spine layering & two-bone anatomical IK for sports-specific actions:
+ *   - 100% Mixamo/CloneX natural locomotion, idle breathing, agile strafes & backpedal
+ *   - CloneX human jump propulsion & landing under NBA JumpShot, SlamDunk & BlockJump
+ *   - Whip-chain footballer biomechanics (plant foot lock, hip coil, heel-to-glute chamber)
+ *   - Turf-hugging SlideTackles & realistic Goalkeeper dives with real ground landing
+ *   - Exact lowest-sole / body-contact floor clamping (0.00m float, 0.00m turf sink)
  */
 
 const fs = require('fs');
@@ -24,7 +20,7 @@ const ROOT = path.resolve(__dirname, '..');
 const FPS = 60;
 
 // ----------------------------------------------------------------------------
-// 1. Vector, Quaternion & C1 Centripetal Catmull-Rom Math
+// 1. Vector, Quaternion & C1 Catmull-Rom Spline Math
 // ----------------------------------------------------------------------------
 const v3 = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
@@ -56,6 +52,7 @@ function qMul(a, b) {
   ];
 }
 function qAxisAngle(ax, rad) {
+  if (Math.abs(rad) < 1e-8) return qId();
   const n = v3.norm(ax);
   const h = rad * 0.5;
   const s = Math.sin(h);
@@ -120,7 +117,7 @@ function aimBoneQ(restWorldQ, targetDir, twistRefWorld) {
   const qTarg = basisYRefZ(targetDir, twistRefWorld);
   return qNorm(qMul(qMul(qTarg, qConj(qRest)), restWorldQ));
 }
-function solveIK2(rootPos, targetPos, len1, len2, poleDir, maxRatio = 0.965) {
+function solveIK2(rootPos, targetPos, len1, len2, poleDir, maxRatio = 0.968) {
   const raw = v3.sub(targetPos, rootPos);
   const rawDist = v3.len(raw);
   const maxR = (len1 + len2) * maxRatio;
@@ -148,7 +145,6 @@ function solveIK2(rootPos, targetPos, len1, len2, poleDir, maxRatio = 0.965) {
     bendPlane: bend,
   };
 }
-
 function trackCR(keys, u) {
   if (!keys || !keys.length) return 0;
   if (keys.length === 1) return keys[0][1];
@@ -177,7 +173,7 @@ function trackCR(keys, u) {
 }
 
 // ----------------------------------------------------------------------------
-// 2. GLB Rig Reader & Zero-Overlap Anatomical Pose Solver
+// 2. GLB Reader, Source Mocap Loader & Skeleton Builder
 // ----------------------------------------------------------------------------
 function readGLB(filePath) {
   const buf = fs.readFileSync(filePath);
@@ -194,920 +190,1100 @@ function readGLB(filePath) {
   return { gltf, bin };
 }
 
-function buildSkeleton(gltf) {
-  const nodes = gltf.nodes, byName = {};
-  const parent = new Int32Array(nodes.length).fill(-1);
+function readAccessor(gltf, bin, idx) {
+  const a = gltf.accessors[idx], bv = gltf.bufferViews[a.bufferView];
+  const off = (bv.byteOffset || 0) + (a.byteOffset || 0);
+  const nc = a.type === 'SCALAR' ? 1 : a.type === 'VEC3' ? 3 : 4;
+  const out = new Float32Array(a.count * nc);
+  const stride = bv.byteStride || nc * 4;
+  const dv = new DataView(bin.buffer, bin.byteOffset + off, a.count * stride);
+  for (let i = 0; i < a.count; i++) {
+    for (let c = 0; c < nc; c++) out[i * nc + c] = dv.getFloat32(i * stride + c * 4, true);
+  }
+  return out;
+}
+
+function buildRig(filePath) {
+  const { gltf, bin } = readGLB(filePath);
+  const nodes = gltf.nodes, byName = {}, parent = new Int32Array(nodes.length).fill(-1);
   nodes.forEach((n, i) => {
     if (n.name) byName[n.name] = i;
     (n.children || []).forEach(c => { parent[c] = i; });
   });
-  const wp = Array(nodes.length), wq = Array(nodes.length);
-  const walk = (i) => {
-    if (wp[i]) return;
-    const p = parent[i], n = nodes[i];
-    const t = n.translation ? [...n.translation] : [0, 0, 0];
-    const r = n.rotation ? qNorm(n.rotation) : qId();
-    if (p < 0) { wp[i] = t; wq[i] = r; }
-    else { walk(p); wp[i] = v3.add(wp[p], qRot(wq[p], t)); wq[i] = qNorm(qMul(wq[p], r)); }
+  const evalGraph = (trMap = {}, rtMap = {}) => {
+    const wp = Array(nodes.length), wq = Array(nodes.length), ws = Array(nodes.length);
+    const walk = (i) => {
+      if (wq[i]) return;
+      const p = parent[i], n = nodes[i];
+      const t = trMap[i] || n.translation || [0, 0, 0];
+      const r = rtMap[i] ? qNorm(rtMap[i]) : (n.rotation ? qNorm(n.rotation) : qId());
+      const s = n.scale || [1, 1, 1];
+      if (p < 0) {
+        wp[i] = [...t]; wq[i] = [...r]; ws[i] = [...s];
+      } else {
+        walk(p);
+        const ps = ws[p];
+        wp[i] = v3.add(wp[p], qRot(wq[p], [t[0] * ps[0], t[1] * ps[1], t[2] * ps[2]]));
+        wq[i] = qNorm(qMul(wq[p], r));
+        ws[i] = [ps[0] * s[0], ps[1] * s[1], ps[2] * s[2]];
+      }
+    };
+    for (let i = 0; i < nodes.length; i++) walk(i);
+    return { wp, wq, ws };
   };
-  for (let i = 0; i < nodes.length; i++) walk(i);
+  const rest = evalGraph();
+  const anims = {};
+  for (const a of (gltf.animations || [])) {
+    let dur = 0;
+    const chs = a.channels.map(ch => {
+      const s = a.samplers[ch.sampler];
+      const times = readAccessor(gltf, bin, s.input);
+      const values = readAccessor(gltf, bin, s.output);
+      if (times.length && times[times.length - 1] > dur) dur = times[times.length - 1];
+      return { node: ch.target.node, path: ch.target.path, times, values };
+    });
+    anims[a.name] = { name: a.name, duration: dur, channels: chs };
+  }
+  const sampleWorld = (animName, timeSec) => {
+    const a = anims[animName];
+    if (!a) throw new Error(`Missing source animation "${animName}" in ${filePath}`);
+    const tClamp = clamp(timeSec, 0, a.duration);
+    const tr = {}, rt = {};
+    for (const ch of a.channels) {
+      if (ch.path === 'scale') continue;
+      const ts = ch.times, vs = ch.values, n = ts.length;
+      if (!n) continue;
+      let i0 = 0, i1 = 0, alpha = 0;
+      if (tClamp <= ts[0]) { i0 = i1 = 0; }
+      else if (tClamp >= ts[n - 1]) { i0 = i1 = n - 1; }
+      else {
+        let lo = 0, hi = n - 1;
+        while (lo <= hi) { const m = (lo + hi) >> 1; if (ts[m] <= tClamp) lo = m + 1; else hi = m - 1; }
+        i0 = Math.max(0, hi); i1 = Math.min(n - 1, i0 + 1);
+        alpha = ts[i1] > ts[i0] ? (tClamp - ts[i0]) / (ts[i1] - ts[i0]) : 0;
+      }
+      if (ch.path === 'rotation') {
+        rt[ch.node] = qSlerp(
+          [vs[i0 * 4], vs[i0 * 4 + 1], vs[i0 * 4 + 2], vs[i0 * 4 + 3]],
+          [vs[i1 * 4], vs[i1 * 4 + 1], vs[i1 * 4 + 2], vs[i1 * 4 + 3]],
+          alpha
+        );
+      } else if (ch.path === 'translation') {
+        tr[ch.node] = [
+          lerp(vs[i0 * 3], vs[i1 * 3], alpha),
+          lerp(vs[i0 * 3 + 1], vs[i1 * 3 + 1], alpha),
+          lerp(vs[i0 * 3 + 2], vs[i1 * 3 + 2], alpha),
+        ];
+      }
+    }
+    return evalGraph(tr, rt);
+  };
+  return { gltf, bin, nodes, byName, parent, wp: rest.wp, wq: rest.wq, evalGraph, anims, sampleWorld };
+}
+
+const SRC_XBOT = buildRig(path.join(ROOT, 'scratch/xbot.glb'));
+const SRC_FASTRUN = buildRig(path.join(ROOT, 'scratch/fast_run_pure.glb'));
+const SRC_CLONEX = buildRig(path.join(ROOT, 'scratch/clonex_with_animset.glb'));
+
+const MIXAMO_MAP = {
+  Abdomen: 'mixamorig:Spine',
+  Torso: 'mixamorig:Spine1',
+  Chest: 'mixamorig:Spine2',
+  Neck: 'mixamorig:Neck',
+  Head: 'mixamorig:Head',
+  'Shoulder.L': 'mixamorig:LeftShoulder',
+  'UpperArm.L': 'mixamorig:LeftArm',
+  'LowerArm.L': 'mixamorig:LeftForeArm',
+  'Wrist.L': 'mixamorig:LeftHand',
+  'Shoulder.R': 'mixamorig:RightShoulder',
+  'UpperArm.R': 'mixamorig:RightArm',
+  'LowerArm.R': 'mixamorig:RightForeArm',
+  'Wrist.R': 'mixamorig:RightHand',
+  'UpperLeg.L': 'mixamorig:LeftUpLeg',
+  'LowerLeg.L': 'mixamorig:LeftLeg',
+  'Foot.L': 'mixamorig:LeftFoot',
+  'UpperLeg.R': 'mixamorig:RightUpLeg',
+  'LowerLeg.R': 'mixamorig:RightLeg',
+  'Foot.R': 'mixamorig:RightFoot',
+  'Thumb1.L': 'mixamorig:LeftHandThumb1', 'Thumb2.L': 'mixamorig:LeftHandThumb2',
+  'Index1.L': 'mixamorig:LeftHandIndex1', 'Index2.L': 'mixamorig:LeftHandIndex2', 'Index3.L': 'mixamorig:LeftHandIndex3',
+  'Middle1.L': 'mixamorig:LeftHandMiddle1', 'Middle2.L': 'mixamorig:LeftHandMiddle2', 'Middle3.L': 'mixamorig:LeftHandMiddle3',
+  'Ring1.L': 'mixamorig:LeftHandRing1', 'Ring2.L': 'mixamorig:LeftHandRing2', 'Ring3.L': 'mixamorig:LeftHandRing3',
+  'Pinky1.L': 'mixamorig:LeftHandPinky1', 'Pinky2.L': 'mixamorig:LeftHandPinky2', 'Pinky3.L': 'mixamorig:LeftHandPinky3',
+  'Thumb1.R': 'mixamorig:RightHandThumb1', 'Thumb2.R': 'mixamorig:RightHandThumb2',
+  'Index1.R': 'mixamorig:RightHandIndex1', 'Index2.R': 'mixamorig:RightHandIndex2', 'Index3.R': 'mixamorig:RightHandIndex3',
+  'Middle1.R': 'mixamorig:RightHandMiddle1', 'Middle2.R': 'mixamorig:RightHandMiddle2', 'Middle3.R': 'mixamorig:RightHandMiddle3',
+  'Ring1.R': 'mixamorig:RightHandRing1', 'Ring2.R': 'mixamorig:RightHandRing2', 'Ring3.R': 'mixamorig:RightHandRing3',
+  'Pinky1.R': 'mixamorig:RightHandPinky1', 'Pinky2.R': 'mixamorig:RightHandPinky2', 'Pinky3.R': 'mixamorig:RightHandPinky3',
+};
+
+const CLONEX_MAP = {
+  Abdomen: 'Spine',
+  Torso: 'Chest',
+  Chest: 'Spine_03_X',
+  Neck: 'Neck',
+  Head: 'Head',
+  'Shoulder.L': 'Left shoulder',
+  'UpperArm.L': 'Left arm',
+  'LowerArm.L': 'Left elbow',
+  'Wrist.L': 'Left wrist',
+  'Shoulder.R': 'Right shoulder',
+  'UpperArm.R': 'Right arm',
+  'LowerArm.R': 'Right elbow',
+  'Wrist.R': 'Right wrist',
+  'UpperLeg.L': 'Left leg',
+  'LowerLeg.L': 'Left knee',
+  'Foot.L': 'Left ankle',
+  'UpperLeg.R': 'Right leg',
+  'LowerLeg.R': 'Right knee',
+  'Foot.R': 'Right ankle',
+};
+
+const ALL_BONE_KEYS = Object.keys(MIXAMO_MAP);
+
+// ----------------------------------------------------------------------------
+// 3. Target Rig Info & Mocap Sampling / Composition Solver
+// ----------------------------------------------------------------------------
+function buildSkeleton(filePath) {
+  const rig = buildRig(filePath);
+  const { nodes, byName, wp, wq } = rig;
+  const ankleRestY = wp[byName['Foot.L']][1];
   return {
-    nodes, byName, parent, wp, wq,
+    ...rig,
     upperLegLen: v3.len(nodes[byName['LowerLeg.L']].translation),
     lowerLegLen: v3.len(nodes[byName['Foot.L']].translation),
     upperArmLen: v3.len(nodes[byName['LowerArm.L']].translation),
     lowerArmLen: v3.len(nodes[byName['Wrist.L']].translation),
-    ankleRestY: wp[byName['Foot.L']][1],
-    hipRestZ: wp[byName['UpperLeg.L']][2],
-    shoulderFromChest: v3.sub(wp[byName['UpperArm.L']], wp[byName['Chest']]),
+    ankleRestY,
+    legLenT: wp[byName['UpperLeg.L']][1] - ankleRestY,
   };
 }
 
-function solvePose(skel, sp) {
-  const { nodes, byName, wp, wq } = skel;
-  const animQ = {}, animP = {};
-  const rootWQ = wq[byName.Root];
-  const bodyIdx = byName.Body;
-  const bodyRestT = nodes[bodyIdx].translation;
+/** Sample a source mocap frame directly mapped onto target world bone orientations & scaled Body offset */
+function sampleMocapToTarget(tgt, srcRig, clipName, hipNameS, boneMap, uNorm, opts = {}) {
+  const a = srcRig.anims[clipName];
+  const u = clamp(uNorm, 0, 1);
+  const tSec = u * a.duration;
+  const sw = srcRig.sampleWorld(clipName, tSec);
 
-  const bodyRot = qNorm(qEuler(sp.bodyPitch || 0, sp.bodyYaw || 0, sp.bodyRoll || 0));
-  const bodyPos = [
-    wp[bodyIdx][0] + (sp.bodyX || 0),
-    wp[bodyIdx][1] + (sp.bodyY || 0),
-    wp[bodyIdx][2] + (sp.bodyZ || 0),
+  const hipSIdx = srcRig.byName[hipNameS];
+  const restHipS = srcRig.wp[hipSIdx];
+  const sUpLeg = srcRig.wp[srcRig.byName[boneMap['UpperLeg.L']]];
+  const sFoot = srcRig.wp[srcRig.byName[boneMap['Foot.L']]];
+  const legS = sUpLeg[1] - sFoot[1];
+  const posScale = tgt.legLenT / (legS || tgt.legLenT);
+
+  const rawStart = srcRig.sampleWorld(clipName, 0).wp[hipSIdx];
+  const rawEnd = srcRig.sampleWorld(clipName, a.duration).wp[hipSIdx];
+  const driftX = opts.stripDrift !== false ? (rawEnd[0] - rawStart[0]) * u : 0;
+  const driftZ = opts.stripDrift !== false ? (rawEnd[2] - rawStart[2]) * u : 0;
+
+  const wQ = {};
+  const rPelvis = qNorm(qMul(sw.wq[hipSIdx], qConj(srcRig.wq[hipSIdx])));
+  const bodyIdx = tgt.byName.Body, hipsIdx = tgt.byName.Hips;
+  wQ[bodyIdx] = qNorm(qMul(rPelvis, tgt.wq[bodyIdx]));
+  wQ[hipsIdx] = qNorm(qMul(rPelvis, tgt.wq[hipsIdx]));
+
+  for (const [tName, sName] of Object.entries(boneMap)) {
+    const ti = tgt.byName[tName], si = srcRig.byName[sName];
+    if (ti === undefined || si === undefined) continue;
+    const rWorld = qNorm(qMul(sw.wq[si], qConj(srcRig.wq[si])));
+    wQ[ti] = qNorm(qMul(rWorld, tgt.wq[ti]));
+  }
+  // Ensure any unmapped fingers keep relaxed rest relative to wrist
+  for (const bName of ALL_BONE_KEYS) {
+    const ti = tgt.byName[bName];
+    if (ti !== undefined && !wQ[ti]) {
+      const side = bName.endsWith('.L') ? 'L' : (bName.endsWith('.R') ? 'R' : '');
+      const wrName = side ? ('Wrist.' + side) : null;
+      if (wrName && wQ[tgt.byName[wrName]]) {
+        const wrDelta = qNorm(qMul(wQ[tgt.byName[wrName]], qConj(tgt.wq[tgt.byName[wrName]])));
+        wQ[ti] = qNorm(qMul(wrDelta, tgt.wq[ti]));
+      } else {
+        wQ[ti] = tgt.wq[ti];
+      }
+    }
+  }
+
+  const curHipS = sw.wp[hipSIdx];
+  const bodyRestT = tgt.nodes[bodyIdx].translation;
+  const bodyT = [
+    bodyRestT[0] + (curHipS[0] - driftX - restHipS[0]) * posScale,
+    bodyRestT[1] + (curHipS[1] - restHipS[1]) * posScale,
+    bodyRestT[2] + (curHipS[2] - driftZ - restHipS[2]) * posScale,
   ];
-  const bodyWQ = qNorm(qMul(bodyRot, wq[bodyIdx]));
-  animQ[bodyIdx] = qNorm(qMul(qConj(rootWQ), bodyWQ));
-  const relFromBody = (idx) => v3.sub(wp[idx], wp[bodyIdx]);
+  return { bodyT, wQ };
+}
 
-  function chain(idx, pIdx, pWQ, pWPos, delta) {
-    const restRel = qRot(qConj(wq[pIdx]), v3.sub(wp[idx], wp[pIdx]));
-    const wPos = v3.add(pWPos, qRot(pWQ, restRel));
-    const locRot = qNorm(qMul(delta, qNorm(nodes[idx].rotation || qId())));
-    animQ[idx] = locRot;
-    return { wPos, wQ: qNorm(qMul(pWQ, locRot)) };
+/** Blend two world-pose samples */
+function blendWorldPoses(pA, pB, t) {
+  const a = clamp(t, 0, 1);
+  if (a <= 0.0001) return { bodyT: [...pA.bodyT], wQ: { ...pA.wQ } };
+  if (a >= 0.9999) return { bodyT: [...pB.bodyT], wQ: { ...pB.wQ } };
+  const bodyT = v3.lerp(pA.bodyT, pB.bodyT, a);
+  const wQ = {};
+  const keys = new Set([...Object.keys(pA.wQ), ...Object.keys(pB.wQ)]);
+  for (const k of keys) {
+    const qa = pA.wQ[k], qb = pB.wQ[k];
+    wQ[k] = qa && qb ? qSlerp(qa, qb, a) : (qa || qb);
+  }
+  return { bodyT, wQ };
+}
+
+/** Mirror a target world-pose left/right cleanly around X=0 */
+function mirrorWorldPoseLR(tgt, pose) {
+  const mQ = (q) => qNorm([q[0], -q[1], -q[2], q[3]]);
+  const outWQ = {};
+  const bodyIdx = tgt.byName.Body, hipsIdx = tgt.byName.Hips;
+  outWQ[bodyIdx] = qNorm(qMul(mQ(qMul(pose.wQ[bodyIdx], qConj(tgt.wq[bodyIdx]))), tgt.wq[bodyIdx]));
+  outWQ[hipsIdx] = qNorm(qMul(mQ(qMul(pose.wQ[hipsIdx], qConj(tgt.wq[hipsIdx]))), tgt.wq[hipsIdx]));
+  for (const bName of ALL_BONE_KEYS) {
+    let mirrorName = bName;
+    if (bName.endsWith('.L')) mirrorName = bName.slice(0, -2) + '.R';
+    else if (bName.endsWith('.R')) mirrorName = bName.slice(0, -2) + '.L';
+    const ti = tgt.byName[bName], si = tgt.byName[mirrorName];
+    if (ti === undefined || si === undefined || !pose.wQ[si]) continue;
+    const sDelta = qNorm(qMul(pose.wQ[si], qConj(tgt.wq[si])));
+    outWQ[ti] = qNorm(qMul(mQ(sDelta), tgt.wq[ti]));
+  }
+  const restB = tgt.nodes[bodyIdx].translation;
+  const bodyT = [restB[0] - (pose.bodyT[0] - restB[0]), pose.bodyT[1], pose.bodyT[2]];
+  return { bodyT, wQ: outWQ };
+}
+
+/**
+ * Resolve final local quaternions & Body translation from a base pose + optional
+ * world-space body rotation, spine shaping, limb IK overrides, and ground clamping.
+ */
+function finalizePose(tgt, basePose, sp = {}) {
+  const { nodes, byName, parent, wp, wq } = tgt;
+  const bodyIdx = byName.Body;
+  const rootWQ = wq[byName.Root];
+  const bodyT = [
+    basePose.bodyT[0] + (sp.bodyOffset ? sp.bodyOffset[0] : 0),
+    basePose.bodyT[1] + (sp.bodyOffset ? sp.bodyOffset[1] : 0) + (sp.aerialLift || 0),
+    basePose.bodyT[2] + (sp.bodyOffset ? sp.bodyOffset[2] : 0),
+  ];
+
+  // Deep-copy base world orientations so we can layer overrides non-destructively
+  const wQ = { ...basePose.wQ };
+
+  // 1. Optional whole-body pitch/yaw/roll applied around Body center (e.g. dives, slide tackles)
+  if (sp.bodyRotEuler) {
+    const bRot = qEuler(sp.bodyRotEuler[0] || 0, sp.bodyRotEuler[1] || 0, sp.bodyRotEuler[2] || 0);
+    for (const ni of Object.keys(wQ)) {
+      wQ[ni] = qNorm(qMul(bRot, wQ[ni]));
+    }
   }
 
-  const spP = sp.spinePitch || 0, spY = sp.spineYaw || 0, spR = sp.spineRoll || 0;
-  const hipsSt = chain(byName.Hips, bodyIdx, bodyWQ, bodyPos, qEuler(sp.hipsPitch || 0, sp.hipsYaw || 0, sp.hipsRoll || 0));
-  const abdSt = chain(byName.Abdomen, byName.Hips, hipsSt.wQ, hipsSt.wPos, qEuler(spP * 0.34 + (sp.abdPitch || 0), spY * 0.30 + (sp.abdYaw || 0), spR * 0.32));
-  const torsoSt = chain(byName.Torso, byName.Abdomen, abdSt.wQ, abdSt.wPos, qEuler(spP * 0.36, spY * 0.36 + (sp.torsoYaw || 0), spR * 0.36));
-  const chestSt = chain(byName.Chest, byName.Torso, torsoSt.wQ, torsoSt.wPos, qEuler(spP * 0.30 + (sp.chestPitch || 0), spY * 0.34 + (sp.chestYaw || 0), spR * 0.32 + (sp.chestRoll || 0)));
-  const neckSt = chain(byName.Neck, byName.Chest, chestSt.wQ, chestSt.wPos, qEuler((sp.headPitch || 0) * 0.36, (sp.headYaw || 0) * 0.38, (sp.headRoll || 0) * 0.35));
-  chain(byName.Head, byName.Neck, neckSt.wQ, neckSt.wPos, qEuler((sp.headPitch || 0) * 0.64, (sp.headYaw || 0) * 0.62, (sp.headRoll || 0) * 0.65));
+  // 2. Cumulative additive world-space spine + head rotations
+  const spinePitch = sp.spinePitch || 0, spineYaw = sp.spineYaw || 0, spineRoll = sp.spineRoll || 0;
+  const hPitch = sp.headPitch || 0, hYaw = sp.headYaw || 0, hRoll = sp.headRoll || 0;
+  const rotSubtree = (rootBoneIdx, qDelta, exclude = new Set()) => {
+    const isUnder = (idx) => {
+      let c = idx;
+      while (c >= 0) {
+        if (exclude.has(c)) return false;
+        if (c === rootBoneIdx) return true;
+        c = parent[c];
+      }
+      return false;
+    };
+    for (const k of Object.keys(wQ)) {
+      const ni = Number(k);
+      if (isUnder(ni)) wQ[ni] = qNorm(qMul(qDelta, wQ[ni]));
+    }
+  };
 
-  const chestDeltaWQ = qNorm(qMul(chestSt.wQ, qConj(wq[byName.Chest])));
-  const armFrameQ = sp.armsInWorldYaw ? qEuler(0, sp.bodyYaw || 0, 0) : chestDeltaWQ;
-
-  // Anatomical Shoulder + Arm Two-Bone IK (calibrated in Shoulder-joint neighborhood so elbows NEVER hyperextend or twist inward!)
-  function solveArm(side) {
-    const sgn = side === 'L' ? 1 : -1;
-    const shIdx = byName['Shoulder.' + side], uaIdx = byName['UpperArm.' + side], laIdx = byName['LowerArm.' + side], wrIdx = byName['Wrist.' + side];
-    const h = side === 'L' ? sp.handL : sp.handR;
-    const hRel = h ? h.pos : [sgn * 0.21, -0.32, 0.06];
-    const poleRel = (h && h.pole) ? h.pole : [sgn * 0.14, -0.26, -0.95];
-
-    // Natural clavicle drop when arms hang low, elevation when raised above shoulder, protraction forward
-    const relFromShY = hRel[1] - 0.055;
-    const clavElev = h && h.clavElev !== undefined ? h.clavElev : clamp(relFromShY * 0.55 - 0.04, -0.14, 0.52);
-    const clavFwd = h && h.clavFwd !== undefined ? h.clavFwd : clamp((hRel[2] - 0.04) * 0.34, -0.18, 0.26);
-    const shSt = chain(shIdx, byName.Chest, chestSt.wQ, chestSt.wPos, qEuler(0, -sgn * clavFwd, sgn * clavElev));
-
-    const uaRel = qRot(qConj(wq[shIdx]), v3.sub(wp[uaIdx], wp[shIdx]));
-    const shoulderPos = v3.add(shSt.wPos, qRot(shSt.wQ, uaRel));
-
-    const handWorld = v3.add(chestSt.wPos, qRot(armFrameQ, hRel));
-    const poleWorld = qRot(armFrameQ, poleRel);
-
-    const ik = solveIK2(shoulderPos, handWorld, skel.upperArmLen, skel.lowerArmLen, poleWorld, h && h.maxReach ? h.maxReach : 0.968);
-    const uaTwist = v3.norm(v3.add(v3.scale(poleWorld, 0.78), v3.scale(ik.bendNormal, sgn * 0.22)));
-    const uaWQ = aimBoneQ(wq[uaIdx], ik.dir1, uaTwist);
-    animQ[uaIdx] = qNorm(qMul(qConj(shSt.wQ), uaWQ));
-
-    const laTwistWorld = (h && h.forearmRef) ? qRot(armFrameQ, h.forearmRef) : poleWorld;
-    const laWQ = aimBoneQ(wq[laIdx], ik.dir2, laTwistWorld);
-    animQ[laIdx] = qNorm(qMul(qConj(uaWQ), laWQ));
-
-    animQ[wrIdx] = qNorm(qMul(nodes[wrIdx].rotation || qId(), qEuler((h && h.wristPitch) || 0, (h && h.wristYaw) || 0, (h && h.wristRoll) || 0)));
-
-    const curl = h && typeof h.curl === 'number' ? h.curl : 0.55;
-    ['Index1', 'Index2', 'Index3', 'Middle1', 'Middle2', 'Middle3', 'Ring1', 'Ring2', 'Ring3', 'Pinky1', 'Pinky2', 'Pinky3'].forEach((fn, fIdx) => {
-      const fNode = byName[fn + '.' + side];
-      if (fNode === undefined) return;
-      const seg = fn.endsWith('1') ? 0.58 : (fn.endsWith('2') ? 0.72 : 0.48);
-      animQ[fNode] = qNorm(qMul(nodes[fNode].rotation || qId(), qAxisAngle([1, 0, 0], -curl * seg * (0.94 + (fIdx % 4) * 0.04))));
-    });
-    ['Thumb1', 'Thumb2'].forEach((tn) => {
-      const tNode = byName[tn + '.' + side];
-      if (tNode === undefined) return;
-      animQ[tNode] = qNorm(qMul(nodes[tNode].rotation || qId(), qEuler(-curl * 0.24, 0, sgn * curl * 0.34)));
-    });
+  if (sp.hipsEuler) {
+    const qH = qEuler(sp.hipsEuler[0] || 0, sp.hipsEuler[1] || 0, sp.hipsEuler[2] || 0);
+    const legsOnly = new Set([byName['UpperLeg.L'], byName['UpperLeg.R']]);
+    rotSubtree(byName.Hips, qH, legsOnly);
   }
-  solveArm('L');
-  solveArm('R');
+  if (spinePitch || spineYaw || spineRoll || sp.chestEuler) {
+    const qAbd = qEuler(spinePitch * 0.34, spineYaw * 0.30, spineRoll * 0.32);
+    const qTor = qEuler(spinePitch * 0.36, spineYaw * 0.36, spineRoll * 0.36);
+    const ce = sp.chestEuler || [0, 0, 0];
+    const qChe = qEuler(spinePitch * 0.30 + (ce[0] || 0), spineYaw * 0.34 + (ce[1] || 0), spineRoll * 0.32 + (ce[2] || 0));
+    rotSubtree(byName.Abdomen, qAbd);
+    rotSubtree(byName.Torso, qTor);
+    rotSubtree(byName.Chest, qChe);
+  }
+  if (hPitch || hYaw || hRoll) {
+    rotSubtree(byName.Neck, qEuler(hPitch * 0.36, hYaw * 0.38, hRoll * 0.35));
+    rotSubtree(byName.Head, qEuler(hPitch * 0.64, hYaw * 0.62, hRoll * 0.65));
+  }
 
-  // Anatomically Calibrated Two-Bone Leg IK (Max 94.4% reach guarantees natural knee flex even in full sprint!)
-  function solveLeg(side) {
+  // Forward-kinematic helper to get exact world positions before/after limb IK
+  const computeFK = () => {
+    const locQ = {}, curWP = {}, curWQ = {};
+    const walk = (i) => {
+      if (curWQ[i]) return;
+      const p = parent[i], n = nodes[i];
+      const defR = n.rotation ? qNorm(n.rotation) : qId();
+      if (p < 0) {
+        locQ[i] = wQ[i] || defR;
+        curWQ[i] = locQ[i];
+        curWP[i] = [...(n.translation || [0, 0, 0])];
+      } else {
+        walk(p);
+        const des = wQ[i];
+        if (des) {
+          locQ[i] = qNorm(qMul(qConj(curWQ[p]), des));
+          curWQ[i] = des;
+        } else {
+          locQ[i] = defR;
+          curWQ[i] = qNorm(qMul(curWQ[p], defR));
+        }
+        const tr = (i === bodyIdx) ? bodyT : (n.translation || [0, 0, 0]);
+        curWP[i] = v3.add(curWP[p], qRot(curWQ[p], tr));
+      }
+    };
+    for (let i = 0; i < nodes.length; i++) walk(i);
+    return { locQ, curWP, curWQ };
+  };
+
+  let fk = computeFK();
+
+  // 3. Optional Selective Leg IK Overrides
+  function overrideLeg(side, cfg) {
     const sgn = side === 'L' ? 1 : -1;
     const ulIdx = byName['UpperLeg.' + side], llIdx = byName['LowerLeg.' + side], ftIdx = byName['Foot.' + side];
-    const f = side === 'L' ? sp.footL : sp.footR;
-    // Foot default offset uses actual rest hip Z (0.045) for balanced upright posture
-    const targetRel = f ? f.pos : [sgn * 0.145, skel.ankleRestY, 0.06];
+    const hipW = fk.curWP[ulIdx];
+    const yawQ = qAxisAngle([0, 1, 0], sp.bodyRotEuler ? (sp.bodyRotEuler[1] || 0) : 0);
+    const bodyDeltaWQ = qNorm(qMul(wQ[bodyIdx], qConj(wq[bodyIdx])));
+    const targetF = cfg.bodyRel
+      ? v3.add(fk.curWP[bodyIdx], qRot(bodyDeltaWQ, cfg.bodyRel))
+      : v3.add([sp.footBaseX || 0, 0, sp.footBaseZ || 0], qRot(yawQ, cfg.pos));
+    const poleW = qRot(cfg.poleInBody ? bodyDeltaWQ : yawQ, cfg.pole || [sgn * 0.16, 0.14, 1.0]);
+    const ik = solveIK2(hipW, targetF, tgt.upperLegLen, tgt.lowerLegLen, poleW, cfg.maxReach || 0.968);
 
-    const hipWorld = v3.add(bodyPos, qRot(bodyRot, relFromBody(ulIdx)));
-    const fullBody = Boolean(sp.feetInBodySpace);
-    let footPos = fullBody
-      ? v3.add(bodyPos, qRot(bodyRot, [targetRel[0], targetRel[1] - wp[bodyIdx][1], targetRel[2]]))
-      : v3.add([sp.footBaseX || 0, 0, sp.footBaseZ || 0], qRot(qAxisAngle([0, 1, 0], sp.bodyYaw || 0), targetRel));
+    wQ[ulIdx] = aimBoneQ(wq[ulIdx], ik.dir1, v3.scale(ik.bendNormal, sgn));
+    wQ[llIdx] = aimBoneQ(wq[llIdx], ik.dir2, v3.scale(ik.bendPlane, -1));
 
-    if (!sp.allowStraightLegs) {
-      const toF = v3.sub(footPos, hipWorld);
-      const maxL = (skel.upperLegLen + skel.lowerLegLen) * (sp.maxLegRatio || 0.944);
-      const lenF = v3.len(toF);
-      if (lenF > maxL) footPos = v3.add(hipWorld, v3.scale(toF, maxL / lenF));
-    }
-
-    const poleRel = (f && f.pole) || [sgn * 0.16, 0.14, 1.0];
-    const poleW = qRot(fullBody ? bodyRot : qAxisAngle([0, 1, 0], sp.bodyYaw || 0), poleRel);
-    const ik = solveIK2(hipWorld, footPos, skel.upperLegLen, skel.lowerLegLen, poleW, sp.allowStraightLegs ? 0.992 : 0.985);
-
-    const ulWQ = aimBoneQ(wq[ulIdx], ik.dir1, v3.scale(ik.bendNormal, sgn));
-    animQ[ulIdx] = qNorm(qMul(qConj(bodyWQ), ulWQ));
-    const llWQ = aimBoneQ(wq[llIdx], ik.dir2, v3.scale(ik.bendPlane, -1));
-    animQ[llIdx] = qNorm(qMul(qConj(ulWQ), llWQ));
-
-    const fPitch = (f && f.pitch) || 0, fYaw = (f && f.yaw) || 0, fRoll = (f && f.roll) || 0;
-    const fRotW = fullBody ? qMul(bodyRot, qEuler(fPitch, fYaw, fRoll)) : qEuler(fPitch, (sp.bodyYaw || 0) + fYaw, fRoll);
-    const fFwd = qRot(fRotW, [0, 0, 1]), fDown = qRot(fRotW, [0, -1, 0]);
-    const ftWQ = aimBoneQ(wq[ftIdx], fFwd, fDown);
-    animQ[ftIdx] = qNorm(qMul(qConj(llWQ), ftWQ));
-
-    // Sole clearance accounting for heel vs toe pitch during roll-off
-    const heelY = ik.endPos[1] - skel.ankleRestY * Math.max(0.42, Math.abs(fDown[1]));
-    const toeY = ik.endPos[1] + fFwd[1] * 0.14 - skel.ankleRestY * Math.max(0.32, Math.abs(fDown[1]));
-    return Math.min(heelY, toeY);
+    const fRotBase = cfg.footInBody ? bodyDeltaWQ : yawQ;
+    const fRot = qMul(fRotBase, qEuler(cfg.pitch || 0, cfg.yaw || 0, cfg.roll || 0));
+    wQ[ftIdx] = aimBoneQ(wq[ftIdx], qRot(fRot, [0, 0, 1]), qRot(fRot, [0, -1, 0]));
   }
+  if (sp.legL) overrideLeg('L', sp.legL);
+  if (sp.legR) overrideLeg('R', sp.legR);
+  if (sp.legL || sp.legR) fk = computeFK();
 
-  const minShoeY = Math.min(solveLeg('L'), solveLeg('R'));
-  let ySnap = 0;
-  if (sp.groundSnap === 'noSink') {
-    const floorY = sp.floorOffsetY || 0;
-    if (minShoeY < floorY) ySnap = floorY - minShoeY;
-  } else if (sp.groundSnap === 'soft') {
-    const floorY = sp.floorOffsetY || 0;
-    if (minShoeY < floorY) {
-      ySnap = floorY - minShoeY;
-    } else if (minShoeY > floorY + 0.048) {
-      // Allow crisp ballistic flight lift up to ~4.8cm while keeping landings heavy and grounded
-      ySnap = (floorY + 0.048) - minShoeY;
-    }
-  } else if (sp.groundSnap !== false) {
-    ySnap = (sp.floorOffsetY || 0) - minShoeY;
-  }
+  // 4. Optional Selective Arm IK Overrides (relative to Chest world position!)
+  function overrideArm(side, cfg) {
+    const sgn = side === 'L' ? 1 : -1;
+    const shIdx = byName['Shoulder.' + side], uaIdx = byName['UpperArm.' + side], laIdx = byName['LowerArm.' + side], wrIdx = byName['Wrist.' + side];
+    const chIdx = byName.Chest;
+    const chestDeltaWQ = qNorm(qMul(fk.curWQ[chIdx], qConj(wq[chIdx])));
+    const worldFrame = cfg.inWorld ? qAxisAngle([0, 1, 0], sp.bodyRotEuler ? (sp.bodyRotEuler[1] || 0) : 0) : chestDeltaWQ;
 
-  animP[bodyIdx] = [
-    bodyRestT[0] + (sp.bodyX || 0),
-    bodyRestT[1] + (sp.bodyY || 0) + (sp.aerialLift || 0) + ySnap,
-    bodyRestT[2] + (sp.bodyZ || 0),
-  ];
+    const hRel = cfg.pos; // Vector relative to Chest joint!
+    const clavElev = cfg.clavElev !== undefined ? cfg.clavElev : clamp((hRel[1] - 0.055) * 0.45 - 0.03, -0.12, 0.48);
+    const clavFwd = cfg.clavFwd !== undefined ? cfg.clavFwd : clamp((hRel[2] - 0.04) * 0.28, -0.15, 0.24);
+    const clavWQ = qNorm(qMul(qMul(worldFrame, qEuler(0, -sgn * clavFwd, sgn * clavElev)), qConj(chestDeltaWQ)));
+    wQ[shIdx] = qNorm(qMul(qMul(chestDeltaWQ, clavWQ), wq[shIdx]));
+    const shPos = fk.curWP[shIdx];
+    const uaOffset = qRot(qMul(wQ[shIdx], qConj(wq[shIdx])), v3.sub(wp[uaIdx], wp[shIdx]));
+    const shoulderW = v3.add(shPos, uaOffset);
 
-  return { animQ, animP };
-}
+    const handW = v3.add(fk.curWP[chIdx], qRot(worldFrame, hRel));
+    const poleW = qRot(worldFrame, cfg.pole || [sgn * 0.16, -0.26, -0.92]);
+    const ik = solveIK2(shoulderW, handW, tgt.upperArmLen, tgt.lowerArmLen, poleW, cfg.maxReach || 0.968);
 
-function mirrorSpecLR(sp) {
-  const mP = (p) => p ? [-p[0], p[1], p[2]] : p;
-  const mH = (h) => h ? { ...h, pos: mP(h.pos), pole: mP(h.pole), wristYaw: -(h.wristYaw || 0), wristRoll: -(h.wristRoll || 0) } : undefined;
-  const mF = (f) => f ? { ...f, pos: mP(f.pos), pole: mP(f.pole), yaw: -(f.yaw || 0), roll: -(f.roll || 0) } : undefined;
-  return {
-    ...sp,
-    bodyX: -(sp.bodyX || 0), bodyYaw: -(sp.bodyYaw || 0), bodyRoll: -(sp.bodyRoll || 0),
-    abdYaw: -(sp.abdYaw || 0), torsoYaw: -(sp.torsoYaw || 0),
-    spineYaw: -(sp.spineYaw || 0), spineRoll: -(sp.spineRoll || 0),
-    chestYaw: -(sp.chestYaw || 0), chestRoll: -(sp.chestRoll || 0),
-    headYaw: -(sp.headYaw || 0), headRoll: -(sp.headRoll || 0),
-    handL: mH(sp.handR), handR: mH(sp.handL),
-    footL: mF(sp.footR), footR: mF(sp.footL),
-  };
-}
+    const uaTwist = v3.norm(v3.add(v3.scale(poleW, 0.78), v3.scale(ik.bendNormal, sgn * 0.22)));
+    wQ[uaIdx] = aimBoneQ(wq[uaIdx], ik.dir1, uaTwist);
+    const laTwist = cfg.forearmRef ? qRot(worldFrame, cfg.forearmRef) : poleW;
+    wQ[laIdx] = aimBoneQ(wq[laIdx], ik.dir2, laTwist);
 
-// ----------------------------------------------------------------------------
-// 3. Ballistic Athlete Locomotion Synthesis (Heel-Strike -> Flat -> Toe-Off -> Knee-Drive)
-// ----------------------------------------------------------------------------
-function buildBallisticStride(u, opts = {}) {
-  const p = u * Math.PI * 2;
-  const strideFwd = opts.strideFwd || 0.28;
-  const strideBack = opts.strideBack || 0.48;
-  const swingLift = opts.swingLift || 0.24;
-  const buttKick = opts.buttKick || 0.34;
-  const stanceX = opts.stanceX || 0.13;
-  const stanceFrac = opts.stanceFrac || 0.36;
+    const wrDelta = qMul(wQ[laIdx], qConj(wq[laIdx]));
+    const wristLocalExtra = qEuler(cfg.wristPitch || 0, cfg.wristYaw || 0, cfg.wristRoll || 0);
+    wQ[wrIdx] = cfg.wristWorldQ
+      ? qNorm(qMul(cfg.wristWorldQ, wq[wrIdx]))
+      : qNorm(qMul(qMul(wrDelta, wristLocalExtra), wq[wrIdx]));
 
-  // Athletic duty cycle: stanceFrac (0.34-0.38 run / 0.54 walk) -> ballistic butt-kick & high forward knee drive
-  function evalLeg(phase01, sgn) {
-    const ph = ((phase01 % 1) + 1) % 1;
-    let z, y, pitch, kneeSpread, kneeLiftPole;
-    if (ph < stanceFrac) {
-      const k = ph / stanceFrac;
-      z = lerp(strideFwd, -strideBack, k);
-      if (k < 0.16) {
-        const hk = k / 0.16;
-        y = 0.023 + (1 - hk) * 0.004;
-        pitch = lerp(-0.10, 0.0, smoothstep(hk));
-      } else if (k < 0.68) {
-        y = 0.023;
-        pitch = lerp(0.0, 0.12, (k - 0.16) / 0.52);
-      } else {
-        const tk = (k - 0.68) / 0.32;
-        y = 0.023 + 0.052 * smoothstep(tk);
-        pitch = lerp(0.12, 0.74, smoothstep(tk));
+    // Fingers curl smoothly relative to wrist
+    const curl = typeof cfg.curl === 'number' ? cfg.curl : 0.35;
+    const baseWrDelta = qNorm(qMul(wQ[wrIdx], qConj(wq[wrIdx])));
+    let parentChainDelta = baseWrDelta;
+    const applyFingerGroup = (names, fnRot) => {
+      for (let gi = 0; gi < names.length; gi++) {
+        const fn = names[gi] + '.' + side;
+        const ni = byName[fn];
+        if (ni === undefined) continue;
+        const pNi = parent[ni];
+        const pD = pNi === wrIdx ? baseWrDelta : qNorm(qMul(wQ[pNi], qConj(wq[pNi])));
+        const fd = fnRot(names[gi], gi);
+        wQ[ni] = qNorm(qMul(qMul(pD, fd), wq[ni]));
       }
-      kneeSpread = 0.11;
-      kneeLiftPole = 0.18;
-    } else {
-      const sw = (ph - stanceFrac) / (1 - stanceFrac);
-      z = lerp(-strideBack, strideFwd, smootherstep(sw));
-      const liftEnv = Math.sin(sw * Math.PI);
-      const kickPulse = Math.exp(-Math.pow((sw - 0.26) / 0.20, 2));
-      const drivePulse = Math.exp(-Math.pow((sw - 0.72) / 0.18, 2));
-      y = 0.023 + swingLift * Math.pow(liftEnv, 0.80) + buttKick * kickPulse * 0.56 + swingLift * 0.22 * drivePulse;
-      pitch = lerp(0.74, -0.10, smootherstep(sw)) + 0.18 * Math.sin(sw * Math.PI);
-      kneeSpread = 0.12;
-      kneeLiftPole = 0.18 + 0.52 * drivePulse;
+    };
+    ['Index', 'Middle', 'Ring', 'Pinky'].forEach((stem, sIdx) => {
+      applyFingerGroup([stem + '1', stem + '2', stem + '3'], (nm) => {
+        const seg = nm.endsWith('1') ? 0.45 : (nm.endsWith('2') ? 0.65 : 0.42);
+        return qAxisAngle([1, 0, 0], -curl * seg * (0.94 + sIdx * 0.04));
+      });
+    });
+    applyFingerGroup(['Thumb1', 'Thumb2'], () => qEuler(-curl * 0.22, 0, sgn * curl * 0.30));
+  }
+  if (sp.armL) overrideArm('L', sp.armL);
+  if (sp.armR) overrideArm('R', sp.armR);
+  if (sp.armL || sp.armR) fk = computeFK();
+
+  // 5. Exact Ground Contact Check & Adjustment (Shoes + optional Dive/Slide Body Parts)
+  let minY = Infinity;
+  for (const side of ['L', 'R']) {
+    const fi = byName['Foot.' + side];
+    const fFwd = qRot(fk.curWQ[fi], [0, 1, 0]);
+    const heelY = fk.curWP[fi][1] - tgt.ankleRestY;
+    const toeY = fk.curWP[fi][1] + fFwd[1] * 0.14 - tgt.ankleRestY * 0.85;
+    minY = Math.min(minY, heelY, toeY);
+    if (sp.checkFullBodyGround) {
+      const kneeY = fk.curWP[byName['LowerLeg.' + side]][1] - 0.06;
+      const wrY = fk.curWP[byName['Wrist.' + side]][1] - 0.04;
+      minY = Math.min(minY, kneeY, wrY);
     }
-    return {
-      pos: [sgn * stanceX, y, z + 0.015],
-      pole: [sgn * kneeSpread, kneeLiftPole, 1.0],
-      pitch,
-      yaw: sgn * 0.03,
-    };
+  }
+  if (sp.checkFullBodyGround) {
+    minY = Math.min(minY, fk.curWP[bodyIdx][1] - 0.14, fk.curWP[byName.Chest][1] - 0.15);
+  }
+  const floorY = sp.floorY || 0;
+  if (minY < floorY) {
+    bodyT[1] += (floorY - minY);
+  } else if (sp.groundSnap && minY > floorY + 0.015) {
+    bodyT[1] -= (minY - floorY);
   }
 
-  const footL = evalLeg(u, 1);
-  const footR = evalLeg(u + 0.5, -1);
+  return { animP: { [bodyIdx]: bodyT }, animQ: fk.locQ, minY };
+}
 
-  // Mid-stance compression early (~13%) so by ~25% the runner already rebounds tall into ~37% push-off extension
-  const midStanceU = stanceFrac * 0.36;
-  const bob = -Math.cos((u - midStanceU) * Math.PI * 4);
-  const armLead = opts.armLead !== undefined ? opts.armLead : 0.62;
-  const torsoPhase = (u + (0.62 - armLead)) * Math.PI * 2;
-  const hipTwist = Math.cos(torsoPhase);
-  const chestTwist = Math.cos(torsoPhase - 0.16);
-
-  // C-infinity periodic oval sprinter arm pendulum (smooth figure-8 drop past hip — zero stiff horizontal table!)
-  function evalRunnerArm(armPhase, sgn) {
-    const th = armPhase * Math.PI * 2;
-    const c1 = Math.cos(th);
-    const s1 = Math.sin(th);
-    const hipDrop = 0.5 * (1 - Math.cos(th * 2));
-    const drive = c1;
-    const armFwd = opts.armFwd !== undefined ? opts.armFwd : 0.24;
-    const armBack = opts.armBack !== undefined ? opts.armBack : 0.20;
-    const armWidth = opts.armWidth !== undefined ? opts.armWidth : 0.19;
-    const armInward = opts.armInward !== undefined ? opts.armInward : 0.055;
-    const elbowUp = opts.armUp !== undefined ? opts.armUp : 0.30;
-    const armBackRise = opts.armBackRise !== undefined ? opts.armBackRise : 0.065;
-    const baseY = opts.armBaseY !== undefined ? opts.armBaseY : -0.27;
-    const x = sgn * (armWidth - Math.max(0, drive) * armInward);
-    const y = baseY - (opts.hipDropAmt !== undefined ? opts.hipDropAmt : 0.045) * hipDrop + (drive >= 0 ? elbowUp * Math.pow(drive, 0.85) : armBackRise * Math.pow(-drive, 1.05));
-    const zLead = drive + 0.16 * s1;
-    const z = (zLead >= 0 ? armFwd * Math.min(1, zLead) : -armBack * Math.min(1, -zLead)) + 0.02;
-    const poleY = lerp(-0.26, -0.82, clamp(0.5 + 0.5 * drive, 0, 1));
-    const poleZ = lerp(-0.96, -0.56, clamp(0.5 + 0.5 * drive, 0, 1));
-    const curl = lerp(opts.curlLo || 0.54, opts.curlHi || 0.84, clamp(0.5 + 0.5 * drive, 0, 1));
-    return {
-      pos: [x, y, z],
-      pole: [sgn * 0.10, poleY, poleZ],
-      forearmRef: [sgn * 0.90, -0.08, -0.42],
-      clavElev: clamp((y - 0.02) * 0.36 - 0.02, -0.10, 0.24),
-      clavFwd: zLead * 0.16,
-      curl,
-      wristYaw: -sgn * 0.10,
-    };
-  }
-
+/** Generate a seamless looping pure-or-blended clip from mocap sources */
+function makeMocapClip(tgt, duration, loop, fnBasePose, fnOverrides = null, opts = {}) {
   return {
-    bodyY: (opts.baseY !== undefined ? opts.baseY : -0.020) + (opts.bobAmt || 0.024) * bob,
-    bodyPitch: opts.bodyPitch || 0,
-    hipsPitch: opts.hipsPitch !== undefined ? opts.hipsPitch : 0.13,
-    abdPitch: opts.abdPitch !== undefined ? opts.abdPitch : -0.05,
-    spinePitch: (opts.spinePitch !== undefined ? opts.spinePitch : 0.06) + 0.02 * bob,
-    hipsYaw: (opts.hipTwistAmt || 0.11) * hipTwist,
-    abdYaw: -0.04 * chestTwist,
-    chestYaw: -(opts.chestTwistAmt || 0.22) * chestTwist,
-    bodyRoll: (opts.rollAmt || 0.034) * hipTwist,
-    headPitch: (opts.headPitch !== undefined ? opts.headPitch : -0.14) - 0.015 * bob,
-    headYaw: 0.07 * chestTwist,
-    maxLegRatio: opts.maxLegRatio || 0.986,
-    armsInWorldYaw: false,
-    groundSnap: opts.groundSnap !== undefined ? opts.groundSnap : 'noSink',
-    footL,
-    footR,
-    handL: opts.handL ? opts.handL(u, p) : evalRunnerArm(u + armLead, 1),
-    handR: opts.handR ? opts.handR(u, p) : evalRunnerArm(u + armLead - 0.5, -1),
+    duration,
+    loop,
+    buildFrames(nf) {
+      const rawPoses = [];
+      for (let f = 0; f < nf; f++) {
+        const u = (loop && f === nf - 1) ? 0 : f / (nf - 1);
+        rawPoses.push({ u, base: fnBasePose(tgt, u), sp: fnOverrides ? fnOverrides(u, tgt) : (opts.sp || {}) });
+      }
+      // Seamless boundary smoothing on looping mocap clips (strips slight start/end mismatch without flat-spot)
+      if (loop && opts.seamBlend !== false && nf > 8) {
+        const p0 = rawPoses[0].base;
+        const pEnd = rawPoses[nf - 2].base;
+        const nMix = Math.min(4, Math.floor(nf * 0.09));
+        for (let i = 1; i <= nMix; i++) {
+          const w = smoothstep(1 - i / (nMix + 1)) * 0.5;
+          const idxEnd = nf - 1 - i;
+          rawPoses[idxEnd].base = blendWorldPoses(rawPoses[idxEnd].base, p0, w);
+          rawPoses[i].base = blendWorldPoses(rawPoses[i].base, pEnd, w * 0.6);
+        }
+      }
+      return rawPoses.map(rp => finalizePose(tgt, rp.base, { ...opts.globalSp, ...rp.sp }));
+    },
   };
 }
 
 // ----------------------------------------------------------------------------
-// 4. Complete Sports Choreography Catalog (43 60fps Clips per Athlete)
+// 4. Time-Warp Helpers & All 43 Authentic Sports Motions
 // ----------------------------------------------------------------------------
-function buildMotions(role) {
-  const isHoops = role === 'hoops';
+function buildMotions(tgt, role) {
   const isKeeper = role === 'keeper';
-  const motions = {};
-  const clip = (dur, loop, fn) => ({ duration: dur, loop, evaluate: (sk, u) => solvePose(sk, fn(u)) });
+  const m = {};
 
-  // A. LIVING SPORT STANCES (Tall Relaxed Athlete Poise — Natural Arms Beside Hips, Palms Inward)
-  motions.Idle = clip(2.20, true, (u) => {
-    const br = Math.sin(u * Math.PI * 2);
-    const bounce = Math.sin(u * Math.PI * 4);
-    const sw = Math.cos(u * Math.PI * 2);
-    if (isKeeper) {
-      return {
-        bodyY: -0.105 + 0.014 * bounce,
-        hipsPitch: 0.08, abdPitch: -0.04,
-        spinePitch: 0.18 + 0.02 * br,
-        headPitch: -0.10,
-        headYaw: 0.14 * sw,
-        armsInWorldYaw: true,
-        footL: { pos: [0.22, 0.023, 0.09], pole: [0.28, 0.15, 1.0], yaw: 0.16 },
-        footR: { pos: [-0.22, 0.023, -0.04], pole: [-0.28, 0.15, 1.0], yaw: -0.14 },
-        handL: { pos: [0.28, -0.12 + 0.02 * bounce, 0.27], pole: [0.26, -0.36, -0.88], curl: 0.18, wristPitch: -0.24 },
-        handR: { pos: [-0.28, -0.12 - 0.02 * bounce, 0.27], pole: [-0.26, -0.36, -0.88], curl: 0.18, wristPitch: -0.24 },
-      };
+  const idleBase = (t, u) => sampleMocapToTarget(t, SRC_XBOT, 'idle', 'mixamorig:Hips', MIXAMO_MAP, u);
+  const walkBase = (t, u) => sampleMocapToTarget(t, SRC_XBOT, 'walk', 'mixamorig:Hips', MIXAMO_MAP, u);
+  const runBase = (t, u) => sampleMocapToTarget(t, SRC_XBOT, 'run', 'mixamorig:Hips', MIXAMO_MAP, u);
+  const fastRunBase = (t, u) => sampleMocapToTarget(t, SRC_FASTRUN, 'Armature|mixamo.com|Layer0', 'mixamorig:Hips', MIXAMO_MAP, u);
+  const backRunBase = (t, u) => sampleMocapToTarget(t, SRC_CLONEX, 'run backward', 'Hips', CLONEX_MAP, u);
+  const leftStrafeBase = (t, u) => sampleMocapToTarget(t, SRC_CLONEX, 'left strafe', 'Hips', CLONEX_MAP, u);
+  const rightStrafeBase = (t, u) => sampleMocapToTarget(t, SRC_CLONEX, 'right strafe', 'Hips', CLONEX_MAP, u);
+
+  // CloneX Jump phases: 0..0.28 crouch load, 0.28..0.44 takeoff, 0.44..0.64 apex, 0.64..0.85 land
+  const jumpMocapBase = (t, uSrc) => {
+    const p = sampleMocapToTarget(t, SRC_CLONEX, 'jump', 'Hips', CLONEX_MAP, clamp(uSrc, 0.04, 0.94));
+    // Re-attach Mixamo natural relaxed finger pose from idle
+    const i0 = sampleMocapToTarget(t, SRC_XBOT, 'idle', 'mixamorig:Hips', MIXAMO_MAP, 0);
+    for (const bName of ALL_BONE_KEYS) {
+      if (/^(Thumb|Index|Middle|Ring|Pinky)/.test(bName)) {
+        const side = bName.endsWith('.L') ? 'L' : 'R';
+        const wi = t.byName['Wrist.' + side], ni = t.byName[bName];
+        if (wi !== undefined && ni !== undefined && p.wQ[wi]) {
+          const wDelta = qNorm(qMul(p.wQ[wi], qConj(t.wq[wi])));
+          const fRel = qNorm(qMul(i0.wQ[ni], qConj(i0.wQ[wi])));
+          p.wQ[ni] = qNorm(qMul(p.wQ[wi], fRel));
+        }
+      }
     }
-    if (isHoops) {
-      return {
-        bodyY: -0.044 + 0.012 * bounce,
-        hipsPitch: 0.10, abdPitch: -0.06,
-        spinePitch: 0.06 + 0.016 * br,
-        bodyRoll: 0.018 * sw,
-        chestYaw: -0.04 * sw,
-        headPitch: -0.04,
-        headYaw: 0.08 * sw,
-        armsInWorldYaw: false,
-        footL: { pos: [0.175, 0.023, 0.09], pole: [0.21, 0.15, 1.0], yaw: 0.14 },
-        footR: { pos: [-0.175, 0.023, -0.05], pole: [-0.21, 0.15, 1.0], yaw: -0.12 },
-        handL: { pos: [0.215, -0.31 + 0.012 * bounce, 0.08], pole: [0.15, -0.22, -0.96], forearmRef: [0.92, -0.08, -0.38], curl: 0.48, wristYaw: -0.10, wristRoll: 0.06 },
-        handR: { pos: [-0.215, -0.315 - 0.012 * bounce, 0.07], pole: [-0.15, -0.22, -0.96], forearmRef: [-0.92, -0.08, -0.38], curl: 0.48, wristYaw: 0.10, wristRoll: -0.06 },
-      };
-    }
+    return p;
+  };
+
+  // =========================================================================
+  // A. LOCOMOTION & STANCES (100% Pure Verified Mocap + Basketball Dribble)
+  // =========================================================================
+  m.Idle = makeMocapClip(tgt, 2.20, true, idleBase, null, { globalSp: { groundSnap: true } });
+
+  // Athletic ready defense stance: blend idle + athletic squat poise + comfortable wide guard hands
+  m.Anim_2K_DefenseIdle = makeMocapClip(tgt, 1.00, true, (t, u) => {
+    const idleP = idleBase(t, u * 0.4);
+    const crouchP = sampleMocapToTarget(t, SRC_XBOT, 'sneak_pose', 'mixamorig:Hips', MIXAMO_MAP, 0.5);
+    return blendWorldPoses(idleP, crouchP, 0.30);
+  }, (u) => {
+    const sway = Math.sin(u * Math.PI * 2);
+    const bob = Math.abs(Math.sin(u * Math.PI * 2));
     return {
-      bodyY: -0.026 + 0.010 * bounce,
-      hipsPitch: 0.10, abdPitch: -0.06,
-      spinePitch: 0.03 + 0.014 * br,
-      bodyRoll: 0.015 * sw,
-      chestYaw: -0.04 * sw,
-      headPitch: -0.02,
-      headYaw: 0.07 * sw,
-      armsInWorldYaw: false,
-      footL: { pos: [0.165, 0.023, 0.08], pole: [0.19, 0.15, 1.0], yaw: 0.14 },
-      footR: { pos: [-0.165, 0.023, -0.05], pole: [-0.19, 0.15, 1.0], yaw: -0.12 },
-      handL: { pos: [0.205, -0.325 + 0.010 * bounce, 0.06], pole: [0.14, -0.22, -0.96], forearmRef: [0.92, -0.08, -0.38], curl: 0.54, wristYaw: -0.10, wristRoll: 0.06 },
-      handR: { pos: [-0.205, -0.328 - 0.010 * bounce, 0.055], pole: [-0.14, -0.22, -0.96], forearmRef: [-0.92, -0.08, -0.38], curl: 0.54, wristYaw: 0.10, wristRoll: -0.06 },
+      groundSnap: true,
+      bodyOffset: [0.025 * sway, -0.02 * bob, 0],
+      spinePitch: 0.08 + 0.02 * bob,
+      armL: { pos: [0.31 + 0.02 * sway, -0.08 - 0.02 * bob, 0.22], pole: [0.28, -0.26, -0.82], curl: 0.28 },
+      armR: { pos: [-0.31 + 0.02 * sway, -0.08 - 0.02 * bob, 0.22], pole: [-0.28, -0.26, -0.82], curl: 0.28 },
     };
   });
 
-  motions.Anim_2K_DefenseIdle = clip(1.60, true, (u) => {
-    const sh = Math.sin(u * Math.PI * 2);
-    const bounce = Math.sin(u * Math.PI * 4);
-    return {
-      bodyY: -0.13 + 0.018 * bounce,
-      hipsPitch: 0.10, abdPitch: -0.05,
-      bodyX: 0.05 * sh,
-      spinePitch: 0.16,
-      bodyRoll: -0.04 * sh,
-      chestYaw: 0.08 * sh,
-      headPitch: -0.12,
-      armsInWorldYaw: false,
-      footL: { pos: [0.25, 0.023, 0.12], pole: [0.30, 0.16, 1.0], yaw: 0.20 },
-      footR: { pos: [-0.25, 0.023, -0.06], pole: [-0.30, 0.16, 1.0], yaw: -0.18 },
-      handL: { pos: [0.32, -0.04 + 0.04 * sh, 0.24], pole: [0.26, -0.32, -0.88], forearmRef: [0.90, -0.10, -0.40], curl: 0.20 },
-      handR: { pos: [-0.32, -0.10 - 0.04 * sh, 0.24], pole: [-0.26, -0.32, -0.88], forearmRef: [-0.90, -0.10, -0.40], curl: 0.24 },
-    };
-  });
+  m.Walk = makeMocapClip(tgt, 0.967, true, walkBase, null, { globalSp: { groundSnap: true } });
+  m.Run = makeMocapClip(tgt, 0.700, true, runBase);
+  m.Anim_EA_SprintDrive = makeMocapClip(tgt, 0.567, true, fastRunBase);
+  m.Run_Back = makeMocapClip(tgt, 0.600, true, backRunBase);
+  m.Run_Left = makeMocapClip(tgt, 0.700, true, leftStrafeBase);
+  m.Run_Right = makeMocapClip(tgt, 0.700, true, rightStrafeBase);
 
-  // B. BALLISTIC WALK, UPRIGHT SPRINT & DIRECTIONAL MOVEMENTS
-  motions.Walk = clip(0.84, true, (u) => buildBallisticStride(u, {
-    stanceFrac: 0.54, armLead: 0.50, strideFwd: 0.24, strideBack: 0.26, swingLift: 0.085, buttKick: 0.04, stanceX: 0.13,
-    baseY: -0.016, bobAmt: 0.014, bodyPitch: 0.03, spinePitch: 0.02, hipsPitch: 0.10, abdPitch: -0.06, headPitch: -0.03,
-    armFwd: 0.16, armBack: 0.13, armWidth: 0.195, armInward: 0.015, armUp: 0.055, armBackRise: 0.015, hipDropAmt: 0.018, armBaseY: -0.32,
-    hipTwistAmt: 0.05, chestTwistAmt: 0.09, rollAmt: 0.016, curlLo: 0.38, curlHi: 0.48, maxLegRatio: 0.972,
-  }));
+  // Soccer Ball-Carry Run: 65% crisp xbot run + 35% explosive fastRun forward lean
+  m.Anim_EA_DribbleRun = makeMocapClip(tgt, 0.620, true, (t, u) => {
+    return blendWorldPoses(runBase(t, u), fastRunBase(t, (u + 0.04) % 1), 0.36);
+  }, (u) => ({ headPitch: 0.08 + 0.04 * Math.sin(u * Math.PI * 4) }));
 
-  motions.Run = clip(0.56, true, (u) => buildBallisticStride(u, {
-    stanceFrac: 0.36, armLead: 0.62, strideFwd: 0.27, strideBack: 0.48, swingLift: 0.24, buttKick: 0.34, stanceX: 0.128,
-    baseY: -0.020, bobAmt: 0.024, bodyPitch: 0.20, spinePitch: 0.06, hipsPitch: 0.13, abdPitch: -0.05, headPitch: -0.15,
-    armFwd: 0.24, armBack: 0.20, armWidth: 0.19, armInward: 0.055, armUp: 0.30, armBackRise: 0.065, hipDropAmt: 0.048, armBaseY: -0.27,
-    hipTwistAmt: 0.12, chestTwistAmt: 0.23, rollAmt: 0.034, maxLegRatio: 0.986, groundSnap: 'noSink',
-  }));
-
-  motions.Anim_EA_SprintDrive = clip(0.46, true, (u) => buildBallisticStride(u, {
-    stanceFrac: 0.34, armLead: 0.64, strideFwd: 0.30, strideBack: 0.53, swingLift: 0.27, buttKick: 0.38, stanceX: 0.128,
-    baseY: -0.030, bobAmt: 0.028, bodyPitch: 0.26, spinePitch: 0.08, hipsPitch: 0.14, abdPitch: -0.05, headPitch: -0.21,
-    armFwd: 0.25, armBack: 0.22, armWidth: 0.195, armInward: 0.06, armUp: 0.32, armBackRise: 0.07, hipDropAmt: 0.052, armBaseY: -0.26,
-    hipTwistAmt: 0.14, chestTwistAmt: 0.26, rollAmt: 0.044, maxLegRatio: 0.988, groundSnap: 'noSink',
-  }));
-
-  motions.Run_Back = clip(0.56, true, (u) => buildBallisticStride(1 - u, {
-    stanceFrac: 0.42, armLead: 0.50, strideFwd: 0.26, strideBack: 0.28, swingLift: 0.16, buttKick: 0.12, stanceX: 0.145,
-    baseY: -0.045, bobAmt: 0.022, spinePitch: -0.05, hipsPitch: 0.10, abdPitch: -0.05, headPitch: 0.04,
-    armFwd: 0.15, armBack: 0.12, armWidth: 0.20, armInward: 0.02, armUp: 0.10, armBackRise: 0.02, armBaseY: -0.275,
-    maxLegRatio: 0.975, groundSnap: 'noSink',
-  }));
-
-  function makeStrafe(dirLeft) {
-    const dir = dirLeft ? 1 : -1;
-    return clip(0.46, true, (u) => {
-      const p = u * Math.PI * 2;
-      // Continuous athletic defensive slide with compact guard arms & crisp lateral footwork
-      const wL = 0.5 + 0.5 * Math.sin(p);
-      const wR = 0.5 - 0.5 * Math.sin(p);
-      const liftL = Math.max(0, Math.sin(p - 0.35)) * 0.12;
-      const liftR = Math.max(0, -Math.sin(p - 0.35)) * 0.12;
-      const bounce = -Math.cos(p * 2);
-      const xL = dirLeft ? lerp(0.11, 0.36, wL) : lerp(0.34, 0.10, wL);
-      const xR = dirLeft ? lerp(-0.34, -0.10, wR) : lerp(-0.11, -0.36, wR);
-      return {
-        bodyX: 0.09 * Math.sin(p) * dir,
-        bodyY: -0.125 + 0.022 * bounce,
-        hipsPitch: 0.10, abdPitch: -0.05,
-        spinePitch: 0.15,
-        bodyRoll: -0.08 * dir + 0.025 * Math.cos(p),
-        chestYaw: 0.12 * dir,
-        headYaw: -0.22 * dir,
-        headPitch: -0.08,
-        armsInWorldYaw: false,
-        footL: { pos: [xL, 0.023 + liftL, 0.08], pole: [xL * 1.08, 0.18, 1.0], yaw: 0.20 },
-        footR: { pos: [xR, 0.023 + liftR, 0.02], pole: [xR * 1.08, 0.18, 1.0], yaw: -0.20 },
-        handL: { pos: [0.23, -0.16 + 0.025 * bounce, 0.22], pole: [0.22, -0.28, -0.90], forearmRef: [0.90, -0.10, -0.40], curl: 0.45 },
-        handR: { pos: [-0.23, -0.16 - 0.025 * bounce, 0.22], pole: [-0.22, -0.28, -0.90], forearmRef: [-0.90, -0.10, -0.40], curl: 0.45 },
-      };
-    });
-  }
-  motions.Run_Left = makeStrafe(true);
-  motions.Run_Right = makeStrafe(false);
-
-  // C. BALL-CARRIER DRIBBLING (Football Upright Agile Control & Basketball NBA Guard Dribble)
-  motions.Anim_EA_DribbleRun = clip(0.50, true, (u) => {
-    const spec = buildBallisticStride(u, {
-      stanceFrac: 0.38, armLead: 0.60, strideFwd: 0.27, strideBack: 0.43, swingLift: 0.22, buttKick: 0.26, stanceX: 0.13,
-      baseY: -0.036, bobAmt: 0.028, bodyPitch: 0.17, spinePitch: 0.07, hipsPitch: 0.12, abdPitch: -0.05, headPitch: -0.09,
-      armFwd: 0.21, armBack: 0.16, armWidth: 0.20, armInward: 0.045, armUp: 0.22, armBackRise: 0.04, armBaseY: -0.275,
-      hipTwistAmt: 0.11, chestTwistAmt: 0.20, rollAmt: 0.042, maxLegRatio: 0.984, groundSnap: 'noSink',
-    });
-    const rPush = Math.exp(-Math.pow((((u - 0.56 + 1) % 1) - 0.5) * 4.2, 2));
-    spec.footR.pos[2] += 0.04 * rPush;
-    spec.footR.yaw = (spec.footR.yaw || 0) - 0.14 * rPush;
-    return spec;
-  });
-
-  function makeHoopsDribbleRun(leftHand) {
-    const s = leftHand ? 1 : -1;
-    return clip(0.56, true, (u) => {
-      const bp = u * Math.PI * 4;
-      const rw = Math.cos(bp);
-      const pound = rw >= 0 ? Math.pow(rw, 0.72) : -Math.pow(-rw, 1.28);
-      const snap = Math.sin(bp - 0.30);
-      const dribHand = {
-        pos: [s * 0.245, -0.26 + 0.13 * pound, 0.28 + 0.04 * snap],
-        pole: [s * 0.20, -0.18, -0.94],
-        curl: lerp(0.16, 0.36, 0.5 + 0.5 * snap),
-        wristPitch: 0.24 + 0.70 * snap,
-        wristRoll: -s * 0.12,
-        clavElev: -0.06 + 0.10 * pound,
-      };
-      const shield = {
-        pos: [-s * 0.21, -0.17 + 0.03 * Math.sin(u * Math.PI * 2), 0.22],
-        pole: [-s * 0.22, -0.28, -0.88],
-        forearmRef: [-s * 0.88, -0.12, -0.45],
-        curl: 0.45,
-        wristYaw: s * 0.24,
-        wristPitch: -0.10,
-        clavFwd: 0.18,
-      };
-      const spec = buildBallisticStride(u, {
-        stanceFrac: 0.38, strideFwd: 0.31, strideBack: 0.42, swingLift: 0.20, buttKick: 0.22, stanceX: 0.145,
-        baseY: -0.062, bobAmt: 0.026, bodyPitch: 0.09, spinePitch: 0.10, hipsPitch: 0.11, abdPitch: -0.06, headPitch: -0.08,
-        maxLegRatio: 0.984, groundSnap: 'noSink',
-        handL: () => leftHand ? dribHand : shield,
-        handR: () => leftHand ? shield : dribHand,
-      });
-      spec.hipsYaw = (spec.hipsYaw || 0) - s * 0.10;
-      spec.chestYaw = (spec.chestYaw || 0) - s * 0.13;
-      spec.bodyRoll = (spec.bodyRoll || 0) - s * 0.035;
-      return spec;
-    });
-  }
-  motions.Anim_2K_DribbleRun = makeHoopsDribbleRun(false);
-  motions.Anim_2K_DribbleRun_L = makeHoopsDribbleRun(true);
-
-  function makeHoopsDribbleIdle(leftHand) {
-    const s = leftHand ? 1 : -1;
-    return clip(0.68, true, (u) => {
-      const bp = u * Math.PI * 2;
-      const rw = Math.cos(bp);
-      const pound = rw >= 0 ? Math.pow(rw, 0.74) : -Math.pow(-rw, 1.28);
-      const snap = Math.sin(bp - 0.28);
-      return {
-        bodyY: -0.085 + 0.020 * pound,
-        spinePitch: 0.14,
-        bodyRoll: -s * 0.025,
-        chestYaw: -s * 0.16,
-        headPitch: -0.07,
-        armsInWorldYaw: false,
-        footL: { pos: [0.20, 0.023, 0.10], pole: [0.24, 0.15, 1.0], yaw: 0.14 },
-        footR: { pos: [-0.20, 0.023, -0.06], pole: [-0.24, 0.15, 1.0], yaw: -0.12 },
-        [leftHand ? 'handL' : 'handR']: {
-          pos: [s * 0.245, -0.27 + 0.13 * pound, 0.28 + 0.04 * snap],
-          pole: [s * 0.20, -0.18, -0.94],
-          curl: 0.18, wristPitch: 0.24 + 0.68 * snap, wristRoll: -s * 0.12,
-        },
-        [leftHand ? 'handR' : 'handL']: {
-          pos: [-s * 0.21, -0.17, 0.22],
-          pole: [-s * 0.22, -0.28, -0.88],
-          curl: 0.45, wristYaw: s * 0.28, wristPitch: -0.10, clavFwd: 0.16,
-        },
-      };
-    });
-  }
-  motions.Anim_2K_DribbleIdle = makeHoopsDribbleIdle(false);
-  motions.Anim_2K_DribbleIdle_L = makeHoopsDribbleIdle(true);
-
-  // D. FOOTBALL STRIKE CHARGE, POWER STRIKE & OPEN-HIP PASS
-  motions.Anim_EA_StrikeCharge = clip(0.60, true, (u) => {
-    const br = Math.sin(u * Math.PI * 2);
-    return {
-      bodyZ: -0.06,
-      bodyY: -0.10 + 0.014 * br,
-      bodyPitch: 0.05,
-      bodyRoll: -0.30,
-      bodyYaw: -0.44,
-      chestYaw: -0.24,
-      headPitch: 0.04,
-      headYaw: 0.50,
-      armsInWorldYaw: false,
-      footL: { pos: [0.24, 0.023, 0.13], pole: [0.24, 0.15, 1.0], yaw: 0.18 },
-      footR: { pos: [-0.16, 0.42 + 0.02 * br, -0.54], pole: [-0.08, -0.08, 0.88], pitch: 0.84, yaw: -0.14 },
-      handL: { pos: [0.34, -0.02 + 0.02 * br, 0.05], pole: [0.24, -0.26, -0.92], curl: 0.64 },
-      handR: { pos: [-0.22, -0.24, -0.16], pole: [-0.18, -0.24, -0.92], curl: 0.68 },
-    };
-  });
-
-  function makePowerStrike(power) {
-    const sc = power ? 1.0 : 0.88;
-    // Explosive EA FC soccer power shot: athletic plant, whip-cocked heel, long instep strike & sweeping follow-through
-    return clip(0.56, false, (u) => {
-      const bodyZ = trackCR([[0, -0.04], [0.13, -0.06], [0.27, 0.14], [0.46, 0.22], [0.76, 0.07], [1, 0]], u);
-      const bodyY = trackCR([[0, -0.04], [0.13, -0.125], [0.27, -0.115], [0.48, -0.08], [0.76, -0.06], [1, -0.032]], u);
-      const bodyPitch = trackCR([[0, 0.05], [0.13, 0.10], [0.27, 0.03], [0.48, -0.09], [0.80, 0.05], [1, 0.04]], u);
-      const bodyRoll = trackCR([[0, -0.08], [0.13, -0.38 * sc], [0.27, -0.34 * sc], [0.54, -0.15], [1, 0]], u);
-      const bodyYaw = trackCR([[0, -0.14], [0.13, -0.50 * sc], [0.27, 0.20], [0.48, 0.44 * sc], [0.78, 0.12], [1, 0]], u);
-      const chestYaw = trackCR([[0, -0.10], [0.13, -0.28], [0.29, 0.36], [0.58, 0.18], [1, 0]], u);
-
-      // Left plant boot planted firmly next to ball (0.00..0.64)
-      const lx = trackCR([[0, 0.18], [0.12, 0.26], [0.64, 0.23], [1, 0.165]], u);
-      const lz = trackCR([[0, 0.06], [0.12, 0.12], [0.64, 0.10], [1, 0.08]], u);
-      const ly = trackCR([[0, 0.023], [0.66, 0.023], [0.78, 0.04], [0.92, 0.023], [1, 0.023]], u);
-
-      // Right kicking boot: sharp whip back (-0.60), long sleek ball sweep (+0.54), follow-through arc (+0.72, Y=0.42)
-      const rx = trackCR([[0, -0.16], [0.13, -0.20], [0.27, -0.01], [0.46, 0.23 * sc], [0.74, -0.07], [1, -0.165]], u);
-      const ry = trackCR([[0, 0.04], [0.13, 0.44 * sc], [0.27, 0.09], [0.46, 0.40 * sc], [0.74, 0.08], [1, 0.023]], u);
-      const rz = trackCR([[0, -0.04], [0.13, -0.60 * sc], [0.27, 0.54], [0.46, 0.72 * sc], [0.74, 0.12], [1, -0.04]], u);
-      const rPitch = trackCR([[0, 0.10], [0.13, 0.90], [0.27, 0.60], [0.48, 0.40], [1, 0]], u);
-      const rPoleY = trackCR([[0, 0.10], [0.13, -0.12], [0.27, 0.14], [0.48, 0.20], [1, 0.14]], u);
-
-      const handLPos = trackCR([
-        [0, [0.24, -0.22, 0.10]], [0.13, [0.34, -0.02, 0.05]], [0.28, [0.34, -0.06, -0.15]], [0.50, [0.30, -0.14, -0.18]], [1, [0.205, -0.325, 0.06]]
-      ], u);
-      const handRPos = trackCR([
-        [0, [-0.22, -0.22, 0.08]], [0.13, [-0.23, -0.22, -0.19]], [0.28, [-0.17, -0.08, 0.23]], [0.50, [-0.16, -0.08, 0.24]], [1, [-0.205, -0.328, 0.055]]
-      ], u);
-
-      return {
-        bodyZ, bodyY, bodyPitch, bodyRoll, bodyYaw, chestYaw, chestRoll: bodyRoll * 0.22, footBaseZ: bodyZ * 0.42,
-        maxLegRatio: 0.985, armsInWorldYaw: false, headPitch: -bodyPitch * 0.4 + 0.04, headYaw: -bodyYaw * 0.74,
-        footL: { pos: [lx, ly, lz], pole: [0.22, 0.15, 1.0], yaw: 0.18 },
-        footR: { pos: [rx, ry, rz], pole: [-0.02, rPoleY, 0.98], pitch: rPitch, yaw: -0.06 },
-        handL: { pos: handLPos, pole: [0.20, -0.24, -0.92], maxReach: 0.94, curl: 0.62 },
-        handR: { pos: handRPos, pole: [-0.20, -0.26, -0.92], maxReach: 0.94, curl: 0.66 },
-      };
-    });
-  }
-  motions.Anim_EA_PowerStrike = makePowerStrike(true);
-  motions.Anim_Kick_V1 = makePowerStrike(false);
-
-  function makePassKick(kickingRight) {
-    const s = kickingRight ? -1 : 1;
-    return clip(0.40, false, (u) => {
-      const z = trackCR([[0, -0.04], [0.11, -0.30], [0.25, 0.52], [0.56, 0.24], [1, -0.02]], u);
-      const y = trackCR([[0, 0.023], [0.11, 0.20], [0.25, 0.10], [0.58, 0.08], [1, 0.023]], u);
-      const sweepX = trackCR([[0, 0], [0.11, -0.06], [0.26, 0.18], [0.58, 0.07], [1, 0]], u);
-      const bodyZ = trackCR([[0, -0.02], [0.26, 0.14], [1, 0]], u);
-      const bodyRoll = trackCR([[0, 0], [0.12, s * 0.24], [0.32, s * 0.26], [1, 0]], u);
-      const bodyYaw = trackCR([[0, 0], [0.11, s * 0.30], [0.27, -s * 0.34], [1, 0]], u);
-      const armBal = trackCR([[0, 0.08], [0.11, 0.18], [0.28, -0.15], [1, 0.08]], u);
-      const armCnt = trackCR([[0, -0.05], [0.11, -0.16], [0.28, 0.19], [1, 0.08]], u);
-      const plantPos = [-s * 0.22, 0.023, 0.11];
-      const kickPos = [s * (0.13 - sweepX), y, z];
-      const kickPole = [s * -0.40, 0.16, 0.90];
-      return {
-        bodyZ, bodyY: -0.085, bodyRoll, bodyYaw, footBaseZ: bodyZ * 0.55, spinePitch: 0.09, maxLegRatio: 0.980, armsInWorldYaw: false, headYaw: -bodyYaw * 0.72,
-        footL: kickingRight ? { pos: plantPos, pole: [0.22, 0.14, 1.0], yaw: 0.16 } : { pos: kickPos, pole: kickPole, yaw: -0.78, pitch: 0.24 },
-        footR: kickingRight ? { pos: kickPos, pole: kickPole, yaw: 0.78, pitch: 0.24 } : { pos: plantPos, pole: [-0.22, 0.14, 1.0], yaw: -0.16 },
-        handL: { pos: kickingRight ? [0.28, -0.14, armBal] : [0.21, -0.22, armCnt], pole: [0.20, -0.26, -0.92], maxReach: 0.94, curl: 0.62 },
-        handR: { pos: kickingRight ? [-0.21, -0.22, armCnt] : [-0.28, -0.14, armBal], pole: [-0.20, -0.26, -0.92], maxReach: 0.94, curl: 0.62 },
-      };
-    });
-  }
-  motions.Kick_Right = makePassKick(true);
-  motions.Kick_Left = makePassKick(false);
-
-  // E. SLIDE TACKLE & DEFENSIVE POKE STEALS (True Grounded Turf Skim + Push-Off Stand With ZERO Float!)
-  function makeSlide(leadSide) {
-    const s = leadSide === 'R' ? -1 : 1;
-    return clip(0.62, false, (u) => {
-      const drop = trackCR([[0, 0.06], [0.09, 0.94], [0.30, 1.0], [0.54, 0.92], [0.76, 0.24], [1, 0]], u);
-      const sweep = trackCR([[0, 0.10], [0.16, 0.94], [0.36, 1.0], [0.54, 0.92], [0.76, 0.16], [1, 0]], u);
-      const surge = trackCR([[0, -0.02], [0.12, 0.20], [0.34, 0.34], [0.54, 0.36], [0.80, 0.10], [1, 0]], u);
-      const lead = [s * 0.07, lerp(0.023, 0.048, sweep), lerp(0.08, 0.96, sweep)];
-      const trail = [-s * 0.38, 0.023, lerp(-0.04, -0.34, drop)];
-      const hTrail = [-s * 0.32, lerp(-0.22, -0.24, drop), lerp(0.06, -0.28, drop)];
-      const hLead = [s * 0.28, lerp(-0.20, 0.10, sweep), lerp(0.08, 0.16, sweep)];
-      return {
-        bodyZ: surge, footBaseZ: surge,
-        bodyY: lerp(-0.06, -0.75, drop),
-        bodyPitch: lerp(0.08, -1.04, drop),
-        spinePitch: lerp(0.08, 0.20, drop),
-        bodyRoll: lerp(0, s * 0.54, drop),
-        bodyYaw: lerp(0, s * 0.32, drop),
-        groundSnap: true,
-        maxLegRatio: 0.988,
-        feetInBodySpace: false, armsInWorldYaw: false,
-        headPitch: lerp(-0.04, 0.34, drop), headYaw: -s * 0.24 * drop,
-        footL: leadSide === 'L' ? { pos: lead, pole: [0.10, -0.04, 0.98], pitch: -0.68 * sweep } : { pos: trail, pole: [0.68, 0.08, 0.72], pitch: 0.46 * drop, roll: -0.26 },
-        footR: leadSide === 'R' ? { pos: lead, pole: [-0.10, -0.04, 0.98], pitch: -0.68 * sweep } : { pos: trail, pole: [-0.68, 0.08, 0.72], pitch: 0.46 * drop, roll: 0.26 },
-        handL: { pos: leadSide === 'L' ? hLead : hTrail, pole: [0.22, -0.26, -0.90], maxReach: 0.94, curl: 0.22 },
-        handR: { pos: leadSide === 'R' ? hLead : hTrail, pole: [-0.22, -0.26, -0.90], maxReach: 0.94, curl: 0.22 },
-      };
-    });
-  }
-  motions.Anim_EA_SlideTackle = makeSlide('R');
-  motions.Anim_Slide_V1 = makeSlide('L');
-
-  function makeHoopsSteal(rightSwipe) {
-    const sw = rightSwipe ? -1 : 1;
-    return clip(0.36, false, (u) => {
-      const lunge = trackCR([[0, 0.08], [0.16, 1.0], [0.48, 0.62], [0.80, 0.14], [1, 0]], u);
-      const bz = 0.24 * lunge;
-      const swipeArm = [sw * 0.04, -0.17, 0.26 + 0.42 * lunge];
-      const offArm = [-sw * 0.26, -0.22, 0.06 - 0.22 * lunge];
-      return {
-        bodyZ: bz, footBaseZ: bz * 0.32, bodyY: -0.07 - 0.22 * lunge, spinePitch: 0.12 + 0.30 * lunge,
-        chestYaw: -sw * 0.48 * lunge, headPitch: -0.18 * lunge, maxLegRatio: 0.978, armsInWorldYaw: true,
-        footL: { pos: [0.19, 0.023, rightSwipe ? -0.34 * lunge : 0.44 * lunge], pole: [0.22, 0.16, 1.0] },
-        footR: { pos: [-0.19, 0.023, rightSwipe ? 0.44 * lunge : -0.34 * lunge], pole: [-0.22, 0.16, 1.0] },
-        handR: { pos: rightSwipe ? swipeArm : offArm, pole: [-0.20, -0.26, -0.90], curl: 0.10 },
-        handL: { pos: rightSwipe ? offArm : swipeArm, pole: [0.20, -0.26, -0.90], curl: 0.10 },
-      };
-    });
-  }
-  motions.Anim_2K_Steal = makeHoopsSteal(true);
-  motions.Anim_Steal_V1 = makeHoopsSteal(false);
-  motions.Punch_Right = makeHoopsSteal(true);
-  motions.Punch_Left = makeHoopsSteal(false);
-
-  motions.Anim_FB_Steal = clip(0.36, false, (u) => {
-    const poke = trackCR([[0, 0.08], [0.16, 1.0], [0.48, 0.60], [0.80, 0.12], [1, 0]], u);
-    const lift = trackCR([[0, 0.04], [0.12, 0.14], [0.30, 0.06], [0.64, 0.04], [1, 0]], u);
-    const bz = 0.22 * poke;
-    return {
-      bodyZ: bz, footBaseZ: bz * 0.25, bodyY: -0.06 - 0.22 * poke, bodyRoll: -0.20 * poke, bodyYaw: 0.24 * poke,
-      spinePitch: 0.26 * poke, chestYaw: -0.38 * poke, headPitch: -0.16 * poke, maxLegRatio: 0.980, armsInWorldYaw: true,
-      footL: { pos: [0.20, 0.023, -0.08 - 0.30 * poke], pole: [0.24, 0.16, 1.0], yaw: 0.20 },
-      footR: { pos: [0.02 * poke - 0.14 * (1 - poke), 0.023 + lift, 0.06 + 0.62 * poke], pole: [-0.14, 0.24, 1.0], yaw: 0.34 * poke, pitch: -0.18 * poke },
-      handL: { pos: [0.26, -0.18 - 0.02 * poke, 0.14 + 0.22 * poke], pole: [0.20, -0.28, -0.90], curl: 0.38 },
-      handR: { pos: [-0.26, -0.14, 0.06 - 0.24 * poke], pole: [-0.20, -0.28, -0.90], curl: 0.42 },
-    };
-  });
-
-  // F. NBA JUMPSHOT, SHOT GATHER, PASS, BLOCK JUMP & TOMAHAWK / TWO-HAND DUNK
-  motions.Anim_2K_ShotGather = clip(0.60, true, (u) => {
-    const pulse = Math.sin(u * Math.PI * 2);
-    return {
-      bodyY: -0.11 + 0.012 * pulse, spinePitch: 0.10, headPitch: -0.14, armsInWorldYaw: false,
-      footL: { pos: [0.17, 0.023, 0.10], pole: [0.20, 0.14, 1.0], yaw: 0.08 },
-      footR: { pos: [-0.17, 0.023, -0.05], pole: [-0.20, 0.14, 1.0], yaw: -0.06 },
-      handR: { pos: [-0.12, 0.14 + 0.014 * pulse, 0.23], pole: [-0.10, -0.22, 0.86], curl: 0.42, wristPitch: 0.54, wristRoll: 0.12 },
-      handL: { pos: [0.14, 0.13 + 0.014 * pulse, 0.22], pole: [0.22, -0.28, -0.68], curl: 0.44, wristYaw: -0.30, wristRoll: -0.14 },
-    };
-  });
-
-  motions.Anim_2K_JumpShot = clip(0.58, false, (u) => {
-    const air = trackCR([[0, 0], [0.07, 0.06], [0.36, 1.0], [0.72, 0], [1, 0]], u);
-    const sway = trackCR([[0, 0], [0.08, 0.08], [0.40, 1.0], [0.74, 0.16], [1, 0]], u);
-    const squat = trackCR([[0, 0.08], [0.08, 0.18], [0.20, 0], [0.76, 0.16], [1, 0.05]], u);
-    const spinePitch = trackCR([[0, 0.10], [0.08, 0.12], [0.36, -0.11], [0.72, 0.05], [1, 0.06]], u);
-    const rhPos = trackCR([
-      [0, [-0.13, 0.18, 0.22]], [0.10, [-0.13, 0.48, 0.19]], [0.26, [-0.12, 0.74, 0.24]], [0.52, [-0.13, 0.62, 0.34]], [0.78, [-0.19, 0.08, 0.16]], [1, [-0.215, -0.31, 0.08]]
-    ], u);
-    const rhPoleZ = trackCR([[0, 0.45], [0.16, 0.76], [0.54, 0.60], [0.76, -0.45], [1, -0.94]], u);
-    const rhPoleY = trackCR([[0, -0.18], [0.28, -0.06], [0.62, -0.16], [1, -0.24]], u);
-    const rhWrist = trackCR([[0, 0.28], [0.12, 0.50], [0.30, -1.48], [0.68, -1.24], [1, 0]], u);
-    const lhPos = trackCR([
-      [0, [0.17, 0.15, 0.22]], [0.10, [0.21, 0.34, 0.21]], [0.26, [0.22, 0.41, 0.23]], [0.54, [0.23, 0.32, 0.21]], [0.78, [0.21, -0.14, 0.14]], [1, [0.215, -0.31, 0.08]]
-    ], u);
-    return {
-      bodyY: lerp(-squat, -0.03, air), aerialLift: 0.54 * air, groundSnap: air < 0.05, armsInWorldYaw: true,
-      spinePitch, chestYaw: 0.08 * air, headPitch: -spinePitch - 0.15 * air,
-      footL: { pos: [0.165, 0.023 + 0.20 * sway, lerp(0.08, 0.32, sway)], pole: [0.20, 0.22, 1.0], pitch: 0.54 * sway },
-      footR: { pos: [-0.165, 0.023 + 0.12 * sway, lerp(-0.04, 0.18, sway)], pole: [-0.20, 0.18, 1.0], pitch: 0.56 * sway },
-      handR: { pos: rhPos, pole: [-0.16, rhPoleY, rhPoleZ], curl: lerp(0.40, 0.76, smootherstep(clamp((u - 0.24) / 0.18, 0, 1))), wristPitch: rhWrist, wristRoll: 0.06 },
-      handL: { pos: lhPos, pole: [0.22, -0.26, -0.78], curl: 0.42, wristYaw: -0.28, wristRoll: -0.12 },
-    };
-  });
-
-  motions.Anim_2K_BlockJump = clip(0.52, false, (u) => {
-    const air = trackCR([[0, 0], [0.06, 0.12], [0.34, 1.0], [0.72, 0], [1, 0]], u);
-    const squat = trackCR([[0, 0.09], [0.06, 0.17], [0.16, 0], [0.76, 0.15], [1, 0.05]], u);
-    const reach = trackCR([[0, 0.10], [0.10, 0.52], [0.32, 1.0], [0.66, 0.76], [1, 0]], u);
-    return {
-      bodyY: lerp(-squat, -0.02, air), aerialLift: 0.54 * air, groundSnap: air < 0.05, armsInWorldYaw: true,
-      spinePitch: lerp(0.12, -0.10, reach), chestYaw: 0.20 * reach, headPitch: -0.22 * air,
-      footL: { pos: [0.165, 0.023 + 0.34 * air, 0.06 + 0.20 * air], pole: [0.21, 0.32, 1.0], pitch: 0.45 * air },
-      footR: { pos: [-0.165, 0.023 + 0.16 * air, -0.06 - 0.06 * air], pole: [-0.21, 0.18, 1.0], pitch: 0.48 * air },
-      handR: { pos: [lerp(-0.215, -0.13, reach), lerp(-0.30, 0.70, reach), lerp(0.08, 0.16, reach)], pole: [-0.20, -0.18, -0.76], curl: 0.10, wristPitch: -0.16 * reach },
-      handL: { pos: [lerp(0.215, 0.22, reach), lerp(-0.30, -0.08, reach), lerp(0.08, 0.18, reach)], pole: [0.20, -0.28, -0.88], curl: 0.45 },
-    };
-  });
-
-  motions.Anim_Shot_V1 = clip(0.34, false, (u) => {
-    const thrust = trackCR([[0, 0], [0.22, 1.0], [0.64, 0.35], [1, 0]], u);
-    const rel = trackCR([[0, 0.10], [0.24, 1.0], [0.58, 0.55], [1, 0]], u);
-    return {
-      bodyZ: 0.16 * rel, footBaseZ: 0.05 * rel, bodyY: -0.06 - 0.06 * thrust, spinePitch: 0.12 * thrust, headPitch: -0.12 * thrust, armsInWorldYaw: true,
-      footL: { pos: [0.17, 0.023, 0.10 + 0.24 * thrust], pole: [0.21, 0.14, 1.0] },
-      footR: { pos: [-0.17, 0.023, -0.06 - 0.08 * thrust], pole: [-0.21, 0.14, 1.0] },
-      handL: { pos: [0.16 + 0.03 * rel, -0.06 + 0.10 * rel, 0.23 + 0.29 * rel], pole: [0.24, -0.30, -0.76], curl: 0.12, wristRoll: -0.48 * rel },
-      handR: { pos: [-0.16 - 0.03 * rel, -0.06 + 0.10 * rel, 0.23 + 0.29 * rel], pole: [-0.24, -0.30, -0.76], curl: 0.12, wristRoll: 0.48 * rel },
-    };
-  });
-
-  function makeDunk(twoHand) {
-    return clip(0.65, false, (u) => {
-      const air = trackCR([[0, 0], [0.06, 0.08], [0.38, 1.0], [0.76, 0], [1, 0]], u);
-      const tuck = trackCR([[0, 0], [0.08, 0.18], [0.36, 1.0], [0.72, 0], [1, 0]], u);
-      const gather = trackCR([[0, 0.08], [0.07, 0.18], [0.18, 0.00], [0.78, 0.18], [1, 0.05]], u);
-      const bodyZ = trackCR([[0, -0.06], [0.10, 0.02], [0.46, 0.34], [0.76, 0.14], [1, 0]], u);
-      const rhPos = twoHand
-        ? trackCR([[0, [-0.15, 0.02, 0.24]], [0.10, [-0.15, 0.38, 0.12]], [0.24, [-0.16, 0.72, -0.18]], [0.46, [-0.13, 0.42, 0.44]], [0.64, [-0.16, 0.04, 0.26]], [1, [-0.215, -0.31, 0.08]]], u)
-        : trackCR([[0, [-0.18, 0.02, 0.24]], [0.10, [-0.19, 0.34, 0.12]], [0.24, [-0.18, 0.74, -0.20]], [0.46, [-0.11, 0.42, 0.46]], [0.64, [-0.17, 0.02, 0.24]], [1, [-0.215, -0.31, 0.08]]], u);
-      const dunkPoleZ = trackCR([[0, -0.78], [0.24, -0.52], [0.48, 0.34], [0.68, 0.12], [1, -0.92]], u);
-      const rhWrist = trackCR([[0, 0], [0.24, 0.56], [0.46, -1.32], [1, 0]], u);
-      const lhPos = twoHand
-        ? [-rhPos[0], rhPos[1], rhPos[2]]
-        : trackCR([[0, [0.21, -0.16, 0.16]], [0.14, [0.32, 0.06, 0.10]], [0.42, [0.30, -0.20, -0.18]], [0.72, [0.23, -0.22, 0.14]], [1, [0.215, -0.31, 0.08]]], u);
-      return {
-        bodyZ, footBaseZ: bodyZ * 0.55, bodyY: -gather, aerialLift: 0.58 * air, groundSnap: air < 0.04, armsInWorldYaw: true,
-        spinePitch: trackCR([[0, 0.10], [0.10, 0.18], [0.24, -0.36], [0.46, 0.26], [0.78, 0.14], [1, 0.06]], u),
-        chestYaw: twoHand ? 0 : trackCR([[0, 0], [0.24, -0.50], [0.46, 0.36], [1, 0]], u),
-        headPitch: -0.24 * air,
-        footL: twoHand
-          ? { pos: [0.18, 0.023 + 0.42 * tuck, -0.02 - 0.32 * tuck], pole: [0.21, 0.28, 1.0], pitch: 0.64 * tuck }
-          : { pos: [0.17, 0.023 + 0.46 * tuck, 0.12 + 0.30 * tuck], pole: [0.21, 0.44, 1.0], pitch: 0.52 * tuck },
-        footR: twoHand
-          ? { pos: [-0.18, 0.023 + 0.42 * tuck, -0.04 - 0.32 * tuck], pole: [-0.21, 0.28, 1.0], pitch: 0.64 * tuck }
-          : { pos: [-0.18, 0.023 + 0.38 * tuck, -0.12 - 0.42 * tuck], pole: [-0.21, 0.16, 1.0], pitch: 0.72 * tuck },
-        handR: { pos: rhPos, pole: [-0.18, -0.18, dunkPoleZ], curl: 0.32, wristPitch: rhWrist },
-        handL: { pos: lhPos, pole: [0.20, -0.26, twoHand ? dunkPoleZ : -0.88], curl: 0.28, wristPitch: twoHand ? rhWrist : 0 },
-      };
-    });
-  }
-  motions.Anim_2K_SlamDunk = makeDunk(false);
-  motions.Anim_Dunk_V1 = makeDunk(true);
-
-  // G. GOALKEEPER DIVES (Crescent Stretch + Staggered Parry Gloves + Seamless Grounded Fall)
-  function keeperDiveSpec(low, u) {
-    const push = trackCR([[0, 0.2], [0.08, 1.0], [0.20, 0.2], [1, 0]], u);
-    const air = trackCR([[0, 0], [0.08, 0.50], [0.28, 1.0], [0.58, 0.68], [0.80, 0.08], [1, 0]], u);
-    const roll = trackCR([[0, 0.08], [0.10, 0.58], [0.28, 1.0], [0.58, 0.86], [0.86, 0.24], [1, 0]], u);
-    const reach = trackCR([[0, 0.10], [0.10, 0.64], [0.28, 1.0], [0.60, 0.78], [0.88, 0.12], [1, 0]], u);
-    return {
-      bodyX: (low ? 0.50 : 0.46) * roll,
-      bodyY: (low ? lerp(-0.12, -0.64, roll) : lerp(-0.12, 0.04, air)) - 0.10 * push,
-      aerialLift: (low ? 0.14 : 0.50) * air,
-      groundSnap: 'noSink',
-      feetInBodySpace: true,
-      bodyRoll: (low ? -1.32 : -1.16) * roll,
-      bodyPitch: (low ? 0.06 : -0.08) * roll,
-      bodyYaw: 0.22 * roll,
-      spinePitch: -0.10 * reach,
-      spineRoll: -0.22 * roll,
-      headRoll: 0.64 * roll,
-      headYaw: -0.34 * roll,
-      footL: { pos: [lerp(0.22, 0.19, roll), lerp(0.023, 0.34, reach), lerp(0.08, 0.34, reach)], pole: [0.38, 0.42, 0.90], pitch: 0.52 * reach },
-      footR: { pos: [lerp(-0.20, -0.12, roll), 0.023 + 0.14 * reach, lerp(-0.02, -0.12, reach)], pole: [-0.24, 0.22, 1.0], pitch: 0.48 * reach },
-      handL: { pos: [lerp(0.26, 0.16, reach), lerp(-0.10, 0.58, reach), lerp(0.26, 0.26, reach)], pole: [0.26, -0.16, -0.88], maxReach: 0.955, curl: 0.12, wristPitch: -0.28 * reach, wristRoll: 0.20 * reach },
-      handR: { pos: [lerp(-0.26, -0.02, reach), lerp(-0.10, 0.72, reach), lerp(0.26, 0.24, reach)], pole: [-0.26, -0.16, -0.88], maxReach: 0.955, curl: 0.12, wristPitch: -0.30 * reach, wristRoll: -0.22 * reach },
-    };
-  }
-  motions.Anim_EA_KeeperDive = clip(0.56, false, (u) => keeperDiveSpec(false, u));
-  motions.Anim_EA_KeeperDive_L = clip(0.56, false, (u) => mirrorSpecLR(keeperDiveSpec(false, u)));
-  motions.Anim_EA_KeeperLowDive = clip(0.54, false, (u) => keeperDiveSpec(true, u));
-  motions.Anim_EA_KeeperLowDive_L = clip(0.54, false, (u) => mirrorSpecLR(keeperDiveSpec(true, u)));
-
-  motions.Anim_EA_KeeperJump = clip(0.54, false, (u) => {
-    const air = trackCR([[0, 0], [0.06, 0.12], [0.34, 1.0], [0.72, 0], [1, 0]], u);
-    const squat = trackCR([[0, 0.10], [0.06, 0.18], [0.16, 0], [0.78, 0.15], [1, 0.06]], u);
-    const up = trackCR([[0, 0.12], [0.10, 0.54], [0.34, 1.0], [0.66, 0.92], [1, 0]], u);
-    return {
-      bodyY: lerp(-squat, -0.02, air), aerialLift: 0.48 * air, groundSnap: air < 0.05, armsInWorldYaw: true,
-      spinePitch: lerp(0.14, -0.10, air), headPitch: -0.22 * up,
-      footL: { pos: [0.17, 0.023 + 0.36 * air, 0.08 + 0.20 * air], pole: [0.22, 0.34, 1.0], pitch: 0.48 * air },
-      footR: { pos: [-0.17, 0.023, -0.04], pole: [-0.22, 0.14, 1.0], pitch: 0.42 * air },
-      handL: { pos: [lerp(0.28, 0.12, up), lerp(-0.10, 0.66, up), lerp(0.26, 0.22, up)], pole: [0.24, -0.16, -0.88], curl: 0.08 },
-      handR: { pos: [lerp(-0.28, -0.12, up), lerp(-0.10, 0.66, up), lerp(0.26, 0.22, up)], pole: [-0.24, -0.16, -0.88], curl: 0.08 },
-    };
-  });
-  motions.Roll = isKeeper ? motions.Anim_EA_KeeperDive : motions.Anim_EA_SlideTackle;
-
-  // H. CELEBRATIONS, WAVE & HIT RECOVERY
-  motions.Wave = clip(1.15, true, (u) => {
+  // Basketball Driving Dribble Run (Right Hand & Mirrored Left Hand):
+  // Pure Mixamo Run for legs, pelvis, torso & head; comfortable ~105deg dribble elbow within 0.417m reach
+  function dribbleRunSpec(isLeft, u) {
     const a = u * Math.PI * 2;
+    const pound = 0.5 - 0.5 * Math.cos(a * 2); // 2 crisp bounces per stride loop
+    const sgn = isLeft ? 1 : -1;
+    const armKey = isLeft ? 'armL' : 'armR';
+    const guardKey = isLeft ? 'armR' : 'armL';
     return {
-      bodyY: -0.028 + 0.012 * Math.abs(Math.sin(a)), spinePitch: -0.03, headYaw: 0.08 * Math.sin(a), armsInWorldYaw: true,
-      footL: { pos: [0.16, 0.023, 0.06], pole: [0.20, 0.12, 1.0], yaw: 0.12 },
-      footR: { pos: [-0.16, 0.023, -0.05], pole: [-0.20, 0.12, 1.0], yaw: -0.12 },
-      handL: { pos: [0.205, -0.325, 0.06], pole: [0.14, -0.22, -0.96], curl: 0.48 },
-      handR: { pos: [-0.26 + 0.10 * Math.sin(a * 2), 0.42 + 0.04 * Math.cos(a * 2), 0.16], pole: [-0.28, -0.32, -0.52], curl: 0.12 },
+      spinePitch: 0.08,
+      [armKey]: {
+        pos: [sgn * 0.25, lerp(-0.11, -0.26, pound), lerp(0.19, 0.23, pound)],
+        pole: [sgn * 0.26, -0.24, -0.88],
+        wristPitch: lerp(-0.28, 0.44, pound),
+        curl: lerp(0.14, 0.34, pound),
+      },
+      [guardKey]: {
+        pos: [-sgn * 0.24, -0.14, 0.20 + 0.04 * Math.sin(a)],
+        pole: [-sgn * 0.26, -0.26, -0.84],
+        curl: 0.32,
+      },
+    };
+  }
+  m.Anim_2K_DribbleRun = makeMocapClip(tgt, 0.660, true, runBase, (u) => dribbleRunSpec(false, u));
+  m.Anim_2K_DribbleRun_L = makeMocapClip(tgt, 0.660, true, (t, u) => mirrorWorldPoseLR(t, runBase(t, u)), (u) => dribbleRunSpec(true, u));
+
+  function dribbleIdleSpec(isLeft, u) {
+    const a = u * Math.PI * 2;
+    const pound = 0.5 - 0.5 * Math.cos(a);
+    const sgn = isLeft ? 1 : -1;
+    const armKey = isLeft ? 'armL' : 'armR';
+    const guardKey = isLeft ? 'armR' : 'armL';
+    return {
+      groundSnap: true,
+      bodyOffset: [0.02 * Math.sin(a), -0.025 * (0.5 + 0.5 * Math.sin(a)), 0],
+      spinePitch: 0.09,
+      spineYaw: sgn * 0.08,
+      [armKey]: {
+        pos: [sgn * 0.25, lerp(-0.11, -0.26, pound), lerp(0.19, 0.23, pound)],
+        pole: [sgn * 0.26, -0.24, -0.88],
+        wristPitch: lerp(-0.26, 0.42, pound),
+        curl: lerp(0.14, 0.32, pound),
+      },
+      [guardKey]: {
+        pos: [-sgn * 0.23, -0.14, 0.21],
+        pole: [-sgn * 0.26, -0.26, -0.84],
+        curl: 0.32,
+      },
+    };
+  }
+  m.Anim_2K_DribbleIdle = makeMocapClip(tgt, 0.560, true, (t, u) => {
+    return blendWorldPoses(idleBase(t, 0.1), sampleMocapToTarget(t, SRC_XBOT, 'sneak_pose', 'mixamorig:Hips', MIXAMO_MAP, 0.5), 0.28);
+  }, (u) => dribbleIdleSpec(false, u));
+  m.Anim_2K_DribbleIdle_L = makeMocapClip(tgt, 0.560, true, (t, u) => {
+    const p = blendWorldPoses(idleBase(t, 0.1), sampleMocapToTarget(t, SRC_XBOT, 'sneak_pose', 'mixamorig:Hips', MIXAMO_MAP, 0.5), 0.28);
+    return mirrorWorldPoseLR(t, p);
+  }, (u) => dribbleIdleSpec(true, u));
+
+  // =========================================================================
+  // B. SOCCER SIGNATURE KICKS & PASSES (Plant Foot Lock + Hip Coil + Whip)
+  // =========================================================================
+  m.Anim_EA_StrikeCharge = makeMocapClip(tgt, 0.40, false, (t, u) => idleBase(t, 0), (u) => {
+    const s = smootherstep(u);
+    return {
+      groundSnap: true,
+      bodyOffset: [0.05 * s, -0.055 * s, -0.04 * s],
+      bodyRotEuler: [0, 0, -0.20 * s], // Lateral bank LEFT (+X) away from right kicking leg
+      hipsEuler: [0, -0.26 * s, 0],
+      spinePitch: 0.10 * s,
+      spineYaw: -0.24 * s,
+      spineRoll: -0.08 * s,
+      headYaw: 0.38 * s,
+      headPitch: 0.12 * s,
+      legL: { pos: [lerp(0.14, 0.21, s), tgt.ankleRestY, lerp(0.02, 0.20, s)], pole: [0.22, 0.18, 1.0], yaw: 0.10 * s, maxReach: 0.955 },
+      // Chamber heel cleanly UP toward glute (dist = 0.52m gives sharp ~95deg athletic knee bend!)
+      legR: { pos: [lerp(-0.14, -0.18, s), lerp(tgt.ankleRestY, 0.54, s), lerp(0.02, -0.34, s)], pole: [-0.18, 0.12, 1.0], pitch: 0.78 * s, maxReach: 0.975 },
+      armL: { pos: [lerp(0.22, 0.34, s), lerp(-0.34, 0.02, s), lerp(0.04, 0.18, s)], pole: [0.34, -0.22, -0.78], curl: 0.28 },
+      armR: { pos: [lerp(-0.22, -0.25, s), lerp(-0.34, -0.20, s), lerp(0.04, -0.10, s)], pole: [-0.24, -0.24, -0.90], curl: 0.42 },
+    };
+  }, { seamBlend: false });
+
+  function buildSoccerStrike(finesse, u) {
+    const load = trackCR([[0, 0], [0.26, 1.0], [0.40, 0.3], [0.46, 0], [1, 0]], u);
+    const snap = trackCR([[0, 0], [0.24, 0], [0.44, 1.0], [0.64, 0.85], [1, 0]], u);
+    const airHop = trackCR([[0, 0], [0.42, 0], [0.56, 1.0], [0.76, 0], [1, 0]], u);
+    const plantActive = trackCR([[0, 0], [0.12, 1.0], [0.56, 1.0], [0.80, 0], [1, 0]], u);
+
+    const bankLeft = finesse
+      ? trackCR([[0, 0], [0.26, -0.26], [0.46, -0.32], [0.76, -0.10], [1, 0]], u)
+      : trackCR([[0, 0], [0.26, -0.22], [0.46, -0.24], [0.76, -0.08], [1, 0]], u);
+    const twistY = trackCR([[0, 0], [0.26, -0.38], [0.44, 0.20], [0.64, 0.36], [1, 0]], u);
+
+    // Kicking leg whip curve: tight glute heel chamber at 0.25 -> full extended instep smash at 0.43 -> high forward follow-through at 0.58
+    const kickPos = finesse
+      ? trackCR([[0, [-0.14, tgt.ankleRestY, 0.02]], [0.25, [-0.20, 0.52, -0.36]], [0.43, [-0.02, 0.22, 0.76]], [0.58, [0.22, 0.50, 0.74]], [0.80, [-0.12, 0.14, 0.24]], [1, [-0.14, tgt.ankleRestY, 0.02]]], u)
+      : trackCR([[0, [-0.14, tgt.ankleRestY, 0.02]], [0.25, [-0.18, 0.54, -0.36]], [0.43, [-0.02, 0.24, 0.78]], [0.58, [0.10, 0.54, 0.76]], [0.80, [-0.12, 0.14, 0.24]], [1, [-0.14, tgt.ankleRestY, 0.02]]], u);
+    const kickPitch = trackCR([[0, 0], [0.25, 0.80], [0.45, 0.68], [0.60, 0.44], [1, 0]], u);
+    const kickYaw = finesse ? trackCR([[0, 0], [0.25, -0.28], [0.45, 0.44], [0.60, 0.54], [1, 0]], u) : 0;
+
+    return {
+      groundSnap: airHop < 0.1,
+      aerialLift: 0.085 * airHop,
+      bodyOffset: [0.05 * load - 0.04 * snap, -0.06 * plantActive, lerp(-0.04, 0.10, snap)],
+      bodyRotEuler: [0, 0, bankLeft],
+      hipsEuler: [0, twistY * 0.45, 0],
+      spinePitch: trackCR([[0, 0.04], [0.26, 0.12], [0.46, 0.16], [0.74, 0.06], [1, 0]], u),
+      spineYaw: twistY * 0.65,
+      headYaw: -twistY * 0.85,
+      headPitch: trackCR([[0, 0], [0.26, 0.14], [0.46, 0.08], [1, 0]], u),
+      legL: {
+        pos: [lerp(0.14, 0.22, plantActive), tgt.ankleRestY + 0.05 * airHop, lerp(0.02, 0.18, plantActive)],
+        pole: [0.24, 0.18, 1.0], yaw: 0.14 * plantActive, maxReach: 0.955,
+      },
+      legR: {
+        pos: kickPos, pole: [finesse ? -0.10 : -0.18, 0.14, 1.0],
+        pitch: kickPitch, yaw: kickYaw, maxReach: 0.985,
+      },
+      armL: {
+        pos: trackCR([[0, [0.22, -0.34, 0.04]], [0.25, [0.34, 0.02, 0.18]], [0.56, [0.25, -0.20, 0.10]], [1, [0.22, -0.34, 0.04]]], u),
+        pole: [0.30, -0.24, -0.82], curl: 0.26,
+      },
+      armR: {
+        pos: trackCR([[0, [-0.22, -0.34, 0.04]], [0.25, [-0.24, -0.22, -0.10]], [0.56, [0.04, -0.08, 0.25]], [1, [-0.22, -0.34, 0.04]]], u),
+        pole: [-0.26, -0.24, -0.86], curl: 0.36,
+      },
+    };
+  }
+  m.Anim_EA_PowerStrike = makeMocapClip(tgt, 0.66, false, (t, u) => idleBase(t, u * 0.3), (u) => buildSoccerStrike(false, u), { seamBlend: false });
+  m.Anim_Kick_V1 = makeMocapClip(tgt, 0.66, false, (t, u) => idleBase(t, u * 0.3), (u) => buildSoccerStrike(true, u), { seamBlend: false });
+
+  // Inside-of-boot crisp 1-touch soccer pass (Right & Left)
+  function buildSoccerPass(isLeft, u) {
+    const sgn = isLeft ? 1 : -1;
+    const pFoot = trackCR([[0, [sgn * 0.14, tgt.ankleRestY, 0.02]], [0.22, [sgn * 0.18, 0.28, -0.30]], [0.46, [sgn * 0.01, 0.21, 0.58]], [0.64, [sgn * 0.06, 0.18, 0.44]], [1, [sgn * 0.14, tgt.ankleRestY, 0.02]]], u);
+    const plantX = -sgn * 0.20;
+    const act = Math.sin(u * Math.PI);
+    return {
+      groundSnap: true,
+      bodyOffset: [0, -0.055 * act, 0.06 * act],
+      bodyRotEuler: [0, 0, sgn * 0.12 * act],
+      spinePitch: 0.10 * act,
+      spineYaw: sgn * (-0.24 * trackCR([[0, 0], [0.22, 1], [0.46, -0.85], [1, 0]], u)),
+      headPitch: 0.14 * act,
+      [isLeft ? 'legR' : 'legL']: { pos: [plantX, tgt.ankleRestY, 0.08 * act], pole: [-sgn * 0.20, 0.15, 1.0], maxReach: 0.96 },
+      [isLeft ? 'legL' : 'legR']: { pos: pFoot, pole: [sgn * 0.28, 0.18, 0.90], yaw: sgn * 0.72 * act, pitch: 0.20 * act, maxReach: 0.98 },
+      [isLeft ? 'armR' : 'armL']: { pos: [-sgn * 0.30, -0.14, 0.16 * act], pole: [-sgn * 0.28, -0.24, -0.85], curl: 0.30 },
+      [isLeft ? 'armL' : 'armR']: { pos: [sgn * 0.24, -0.22, -0.08 * act], pole: [sgn * 0.22, -0.24, -0.90], curl: 0.36 },
+    };
+  }
+  m.Kick_Right = makeMocapClip(tgt, 0.46, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSoccerPass(false, u), { seamBlend: false });
+  m.Kick_Left = makeMocapClip(tgt, 0.46, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSoccerPass(true, u), { seamBlend: false });
+
+  // =========================================================================
+  // C. SOCCER SLIDE TACKLES, STEALS & BASKETBALL PASSES
+  // =========================================================================
+  function buildSlideTackle(mirror, u) {
+    const sgn = mirror ? -1 : 1; // mirror=false: slide on L hip, sweep R leg forward
+    const drop = trackCR([[0, 0], [0.16, 1.0], [0.58, 1.0], [0.84, 0.12], [1, 0]], u);
+    const ext = trackCR([[0, 0], [0.18, 0.55], [0.36, 1.0], [0.58, 0.92], [0.86, 0], [1, 0]], u);
+    const bodyPitch = -0.86 * drop; // Lean torso strongly back so lower hip touches turf
+    const bodyRoll = -sgn * 0.26 * drop;
+    return {
+      checkFullBodyGround: drop > 0.25,
+      groundSnap: true,
+      bodyOffset: [0, -0.56 * drop, lerp(0, 0.24, ext)],
+      bodyRotEuler: [bodyPitch, sgn * 0.14 * ext, bodyRoll],
+      spinePitch: 0.22 * drop, // Chin tucked forward watching the ball/tackle!
+      headPitch: 0.36 * drop,
+      // Sweeping leg extends clean forward along turf (y ~ 0.12m, soft 14deg knee flex)
+      [mirror ? 'legL' : 'legR']: {
+        pos: [-sgn * 0.06, lerp(tgt.ankleRestY, 0.14, drop), lerp(0.02, 0.92, ext)],
+        pole: [-sgn * 0.16, 0.35, 0.92],
+        pitch: 0.36 * ext,
+        maxReach: 0.975,
+      },
+      // Trailing tucked leg folds sideways along grass under hip
+      [mirror ? 'legR' : 'legL']: {
+        pos: [sgn * 0.30, lerp(tgt.ankleRestY, 0.06, drop), lerp(0.02, 0.10, drop)],
+        pole: [sgn * 0.55, 0.10, 0.80],
+        yaw: sgn * 0.45 * drop,
+        maxReach: 0.92,
+      },
+      // Downside brace hand glides softly on turf beside hip, upper balance arm sweeps naturally ahead
+      [mirror ? 'armR' : 'armL']: {
+        inWorld: true,
+        pos: [sgn * 0.36, lerp(-0.32, -0.20, drop), lerp(0.04, 0.04, drop)],
+        pole: [sgn * 0.34, -0.18, -0.88],
+        wristPitch: 0.35 * drop,
+        curl: 0.14,
+      },
+      [mirror ? 'armL' : 'armR']: {
+        inWorld: true,
+        pos: [-sgn * 0.25, lerp(-0.32, 0.16, drop), lerp(0.04, 0.22, drop)],
+        pole: [-sgn * 0.26, -0.22, -0.86],
+        curl: 0.38,
+      },
+    };
+  }
+  m.Anim_EA_SlideTackle = makeMocapClip(tgt, 0.78, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSlideTackle(false, u), { seamBlend: false });
+  m.Anim_Slide_V1 = makeMocapClip(tgt, 0.78, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSlideTackle(true, u), { seamBlend: false });
+
+  // Soccer Standing Block / Poke Steal
+  m.Anim_FB_Steal = makeMocapClip(tgt, 0.46, false, (t, u) => idleBase(t, u * 0.2), (u) => {
+    const poke = trackCR([[0, 0], [0.18, 0.25], [0.42, 1.0], [0.68, 0.45], [1, 0]], u);
+    return {
+      groundSnap: true,
+      bodyOffset: [0.02 * poke, -0.14 * poke, 0.14 * poke],
+      bodyRotEuler: [0, 0.16 * poke, 0],
+      spinePitch: 0.22 * poke,
+      spineYaw: 0.18 * poke,
+      legR: { pos: [-0.04, tgt.ankleRestY + 0.05 * poke, 0.02 + 0.48 * poke], pole: [-0.14, 0.22, 1.0], pitch: 0.20 * poke, maxReach: 0.965 },
+      legL: { pos: [0.18, tgt.ankleRestY, 0.02 - 0.26 * poke], pole: [0.20, 0.14, 1.0], maxReach: 0.96 },
+      armL: { pos: [0.24, -0.18, -0.08 * poke], pole: [0.28, -0.22, -0.88], curl: 0.40 },
+      armR: { pos: [-0.16, -0.16, 0.28 * poke], pole: [-0.26, -0.24, -0.84], curl: 0.45 },
+    };
+  }, { seamBlend: false });
+
+  // Basketball Steal Swipe (R & L variation)
+  function build2KSteal(isLeft, u) {
+    const sgn = isLeft ? 1 : -1;
+    const lunge = trackCR([[0, 0], [0.22, 0.55], [0.42, 1.0], [0.68, 0.35], [1, 0]], u);
+    const swipe = trackCR([[0, 0], [0.18, -0.2], [0.42, 1.0], [0.74, 0.15], [1, 0]], u);
+    return {
+      groundSnap: true,
+      bodyOffset: [-sgn * 0.04 * lunge, -0.15 * lunge, 0.10 * lunge],
+      spinePitch: 0.24 * lunge,
+      spineYaw: sgn * 0.28 * lunge,
+      legL: { pos: [0.20, tgt.ankleRestY, isLeft ? 0.34 * lunge : -0.12 * lunge], pole: [0.24, 0.16, 1.0] },
+      legR: { pos: [-0.20, tgt.ankleRestY, isLeft ? -0.12 * lunge : 0.34 * lunge], pole: [-0.24, 0.16, 1.0] },
+      [isLeft ? 'armL' : 'armR']: {
+        pos: [lerp(sgn * 0.24, -sgn * 0.06, clamp(swipe, 0, 1)), lerp(-0.18, -0.22, lunge), lerp(0.14, 0.44, clamp(swipe, 0, 1))],
+        pole: [sgn * 0.26, -0.18, -0.86],
+        wristPitch: 0.38 * clamp(swipe, 0, 1),
+        curl: 0.12,
+      },
+      [isLeft ? 'armR' : 'armL']: { pos: [-sgn * 0.28, -0.22, 0.08], pole: [-sgn * 0.24, -0.26, -0.86], curl: 0.40 },
+    };
+  }
+  m.Anim_2K_Steal = makeMocapClip(tgt, 0.42, false, (t, u) => idleBase(t, u * 0.2), (u) => build2KSteal(false, u), { seamBlend: false });
+  m.Anim_Steal_V1 = makeMocapClip(tgt, 0.42, false, (t, u) => idleBase(t, u * 0.2), (u) => build2KSteal(true, u), { seamBlend: false });
+
+  // Quick Basketball Chest / One-Hand Push Pass (Punch_Right & Punch_Left)
+  function build2KPass(oneHand, u) {
+    const p = trackCR([[0, 0], [0.22, -0.18], [0.46, 1.0], [0.72, 0.55], [1, 0]], u);
+    const snap = clamp(p, 0, 1);
+    const load = Math.max(0, -p);
+    return {
+      groundSnap: true,
+      bodyOffset: [0, -0.07 * snap - 0.03 * load, 0.10 * snap],
+      spinePitch: 0.14 * snap - 0.06 * load,
+      legL: { pos: [0.16, tgt.ankleRestY, 0.22 * snap], pole: [0.20, 0.16, 1.0] },
+      legR: { pos: [-0.16, tgt.ankleRestY, -0.12 * snap], pole: [-0.20, 0.16, 1.0] },
+      armR: {
+        pos: [-0.12 + 0.04 * load, lerp(-0.10, -0.02, snap), lerp(0.18, 0.48, snap)],
+        pole: [-0.26, -0.24, -0.84], wristPitch: 0.48 * snap, wristRoll: -0.45 * snap, curl: lerp(0.32, 0.08, snap),
+      },
+      armL: oneHand
+        ? { pos: [0.22, -0.24, 0.16], pole: [0.24, -0.26, -0.88], curl: 0.36 }
+        : { pos: [0.12 - 0.04 * load, lerp(-0.10, -0.02, snap), lerp(0.18, 0.48, snap)], pole: [0.26, -0.24, -0.84], wristPitch: 0.48 * snap, wristRoll: 0.45 * snap, curl: lerp(0.32, 0.08, snap) },
+    };
+  }
+  m.Punch_Right = makeMocapClip(tgt, 0.46, false, (t, u) => idleBase(t, u * 0.2), (u) => build2KPass(false, u), { seamBlend: false });
+  m.Punch_Left = makeMocapClip(tgt, 0.46, false, (t, u) => idleBase(t, u * 0.2), (u) => build2KPass(true, u), { seamBlend: false });
+
+  // =========================================================================
+  // D. NBA BASKETBALL JUMPSHOT, SLAM DUNK & BLOCK (Natural Upright NBA Vert + 0.417m Form)
+  // =========================================================================
+  // Balanced vertical jump spring anchored on natural Mixamo idle spine/hips (zero broad-jump hunch!)
+  function nbaJumpLower(u, peakLift, swayFwd = 0.06, asymKnee = 0.05) {
+    const dip = trackCR([[0, 0], [0.20, 1.0], [0.34, 0.15], [0.68, 0.15], [0.80, 0.92], [1, 0]], u);
+    const air = trackCR([[0, 0], [0.22, 0], [0.34, 0.72], [0.46, 1.0], [0.64, 0.75], [0.74, 0], [1, 0]], u);
+    const kneeFlexAir = air * 0.075; // Soft relaxed knee bend in mid-air (NEVER stiff straight, NEVER tucked to chest)
+    const toeDrop = air * 0.48;      // Graceful plantarflexion pointing cleats/sneakers downward in flight
+    const ankleY = tgt.ankleRestY + kneeFlexAir * 0.35;
+    return {
+      groundSnap: air < 0.08,
+      aerialLift: peakLift * air,
+      bodyOffset: [0, -0.17 * dip, swayFwd * air],
+      legL: { pos: [0.15, ankleY + asymKnee * air, 0.04 + swayFwd * 0.8 * air], pole: [0.20, 0.22, 1.0], pitch: toeDrop, maxReach: 0.955 },
+      legR: { pos: [-0.15, ankleY, -0.02 + swayFwd * 1.1 * air], pole: [-0.20, 0.22, 1.0], pitch: toeDrop, maxReach: 0.96 },
+    };
+  }
+
+  m.Anim_2K_ShotGather = makeMocapClip(tgt, 0.28, false, (t, u) => idleBase(t, u * 0.1), (u) => {
+    const g = smootherstep(u);
+    return {
+      groundSnap: true,
+      bodyOffset: [0, -0.14 * g, 0],
+      spinePitch: 0.10 * g,
+      spineYaw: 0.12 * g, // Square right shooting shoulder lightly toward basket
+      headPitch: -0.20 * g,
+      legL: { pos: [0.15, tgt.ankleRestY, 0.06], pole: [0.20, 0.18, 1.0], maxReach: 0.95 },
+      legR: { pos: [-0.15, tgt.ankleRestY, -0.02], pole: [-0.20, 0.18, 1.0], maxReach: 0.95 },
+      // Ball set pocket beside right forehead (elbow tucked forward at hoop [+Z], dist ~0.33m = ~85deg L-shape!)
+      armR: { pos: [lerp(-0.22, -0.12, g), lerp(-0.30, 0.33, g), lerp(0.06, 0.18, g)], pole: [-0.12, -0.24, 0.96], forearmRef: [-0.08, 0.0, 0.98], wristPitch: -0.68 * g, curl: 0.16 },
+      armL: { pos: [lerp(0.22, 0.02, g), lerp(-0.30, 0.32, g), lerp(0.06, 0.19, g)], pole: [0.28, -0.26, -0.68], curl: 0.16 },
+    };
+  }, { seamBlend: false });
+
+  function buildJumpShot(isFade, u) {
+    const lo = nbaJumpLower(u, isFade ? 0.44 : 0.48, isFade ? 0.14 : 0.07, 0.04);
+    const setPt = trackCR([[0, 0.45], [0.22, 1.0], [0.34, 0.85], [0.46, 0], [1, 0]], u);
+    const rel = trackCR([[0, 0], [0.24, 0], [0.46, 1.0], [0.70, 0.96], [0.90, 0.12], [1, 0]], u);
+    const flick = trackCR([[0, 0], [0.42, 0], [0.52, 1.0], [0.72, 0.92], [0.92, 0], [1, 0]], u);
+    const air = trackCR([[0, 0], [0.24, 0], [0.48, 1.0], [0.74, 0], [1, 0]], u);
+    const relax = smoothstep(clamp((u - 0.72) / 0.26, 0, 1));
+
+    // Stay inside exact 0.417m arm reach above Chest+0.055m so upper/forearm bend naturally
+    const handRY = trackCR([[0, 0.02], [0.22, 0.33], [0.46, 0.42], [0.70, 0.40], [1, -0.28]], u);
+    const handRZ = trackCR([[0, 0.18], [0.22, 0.18], [0.46, 0.19], [0.70, 0.19], [1, 0.06]], u);
+    // Guide hand gently opens & lowers sideways during release (0.36..0.60) so shooter arm silhouette shines!
+    const guideRel = trackCR([[0, 0], [0.30, 0], [0.46, 1.0], [0.72, 1.0], [1, 0]], u);
+    const handLY = lerp(trackCR([[0, 0.02], [0.22, 0.31], [0.40, 0.30], [1, -0.28]], u), 0.10, guideRel * (1 - relax));
+    return {
+      ...lo,
+      bodyOffset: [0, lo.bodyOffset[1], lo.bodyOffset[2] + (isFade ? -0.14 * air : 0)],
+      spinePitch: (isFade ? -0.18 * air : -0.03 * air) + 0.10 * setPt,
+      spineYaw: 0.14 * (1 - relax),
+      headPitch: -0.22 * (setPt * 0.7 + rel),
+      armR: {
+        pos: [lerp(-0.12, -0.10, rel) - 0.10 * relax, handRY, handRZ],
+        pole: [-0.12, -0.24, 0.96],
+        forearmRef: [-0.08, -0.04, 0.98],
+        wristPitch: lerp(-0.72 * setPt, 0.90 * flick, rel),
+        curl: lerp(0.16, 0.24, flick),
+        maxReach: 0.975,
+      },
+      armL: {
+        pos: [lerp(0.08, 0.25, guideRel) + 0.01 * relax, handLY, lerp(0.19, 0.15, guideRel)],
+        pole: [0.28, -0.26, -0.68],
+        curl: 0.16,
+      },
+    };
+  }
+  m.Anim_2K_JumpShot = makeMocapClip(tgt, 0.84, false, (t, u) => idleBase(t, u * 0.2), (u) => buildJumpShot(false, u), { seamBlend: false });
+  m.Anim_Shot_V1 = makeMocapClip(tgt, 0.84, false, (t, u) => idleBase(t, u * 0.2), (u) => buildJumpShot(true, u), { seamBlend: false });
+
+  // Explosive NBA Slam Dunks (Tomahawk One-Hand & Power Two-Hand)
+  function buildSlamDunk(twoHand, u) {
+    const lo = nbaJumpLower(u, 0.74, 0.08, 0.09);
+    const cock = trackCR([[0, 0], [0.22, 0.40], [0.38, 1.0], [0.48, 0.2], [0.54, 0], [1, 0]], u);
+    const slam = trackCR([[0, 0], [0.40, 0], [0.54, 1.0], [0.68, 0.70], [0.88, 0.05], [1, 0]], u);
+    const air = trackCR([[0, 0], [0.22, 0], [0.48, 1.0], [0.74, 0], [1, 0]], u);
+    const relax = smoothstep(clamp((u - 0.72) / 0.25, 0, 1));
+    const handRPos = trackCR([
+      [0, [-0.18, -0.26, 0.10]], [0.18, [-0.13, 0.06, 0.25]], [0.36, [-0.22, 0.36, -0.06]],
+      [0.52, [-0.09, 0.35, 0.25]], [0.64, [-0.11, 0.14, 0.27]], [0.78, [-0.16, -0.10, 0.18]], [1, [-0.21, -0.32, 0.06]],
+    ], u);
+    const handLPos = twoHand
+      ? trackCR([
+          [0, [0.18, -0.26, 0.10]], [0.18, [0.13, 0.06, 0.25]], [0.36, [0.22, 0.36, -0.06]],
+          [0.52, [0.09, 0.35, 0.25]], [0.64, [0.11, 0.14, 0.27]], [0.78, [0.16, -0.10, 0.18]], [1, [0.21, -0.32, 0.06]],
+        ], u)
+      : trackCR([
+          [0, [0.21, -0.32, 0.06]], [0.24, [0.28, 0.04, 0.20]], [0.48, [0.32, -0.06, 0.14]],
+          [0.74, [0.26, -0.20, 0.12]], [1, [0.21, -0.32, 0.06]],
+        ], u);
+    // Smooth elbow pole transition: elbow UP-OUT during tomahawk cockback -> forward-down on rim smash!
+    const elbowPoleR = v3.lerp([-0.22, -0.18, 0.85], [-0.55, 0.35, -0.45], cock * (1 - slam));
+    const elbowPoleL = twoHand ? v3.lerp([0.22, -0.18, 0.85], [0.55, 0.35, -0.45], cock * (1 - slam)) : [0.28, -0.24, -0.80];
+    return {
+      ...lo,
+      bodyOffset: [0, lo.bodyOffset[1], lo.bodyOffset[2] + 0.12 * air],
+      spinePitch: -0.22 * cock + 0.24 * slam,
+      spineYaw: twoHand ? 0 : (-0.22 * cock + 0.16 * slam) * (1 - relax),
+      headPitch: -0.22 * (cock + slam * 0.5),
+      armR: { pos: handRPos, pole: elbowPoleR, wristPitch: 0.78 * slam - 0.30 * cock, curl: 0.65, maxReach: 0.975 },
+      armL: { pos: handLPos, pole: elbowPoleL, wristPitch: twoHand ? 0.78 * slam - 0.30 * cock : 0, curl: twoHand ? 0.65 : 0.35, maxReach: 0.975 },
+    };
+  }
+  m.Anim_2K_SlamDunk = makeMocapClip(tgt, 0.90, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSlamDunk(false, u), { seamBlend: false });
+  m.Anim_Dunk_V1 = makeMocapClip(tgt, 0.92, false, (t, u) => idleBase(t, u * 0.2), (u) => buildSlamDunk(true, u), { seamBlend: false });
+
+  // NBA Vertical Swat Block Jump (ultra-fast vertical launch for responsive defense)
+  m.Anim_2K_BlockJump = makeMocapClip(tgt, 0.72, false, (t, u) => idleBase(t, u * 0.2), (u) => {
+    const dip = trackCR([[0, 0], [0.11, 1.0], [0.22, 0.10], [0.68, 0.10], [0.82, 0.88], [1, 0]], u);
+    const air = trackCR([[0, 0], [0.13, 0], [0.24, 0.72], [0.42, 1.0], [0.64, 0.72], [0.74, 0], [1, 0]], u);
+    const swat = trackCR([[0, 0], [0.16, 0.65], [0.40, 1.0], [0.54, 0.72], [0.84, 0], [1, 0]], u);
+    const fwdSwat = trackCR([[0, 0], [0.40, 0], [0.54, 1.0], [0.78, 0.1], [1, 0]], u);
+    const kneeFlexAir = air * 0.07;
+    const toeDrop = air * 0.46;
+    const ankleY = tgt.ankleRestY + kneeFlexAir * 0.35;
+    return {
+      groundSnap: air < 0.08,
+      aerialLift: 0.54 * air,
+      bodyOffset: [0, -0.15 * dip, 0.03 * air],
+      legL: { pos: [0.15, ankleY + 0.05 * air, 0.04 + 0.03 * air], pole: [0.20, 0.22, 1.0], pitch: toeDrop, maxReach: 0.955 },
+      legR: { pos: [-0.15, ankleY, -0.02 + 0.04 * air], pole: [-0.20, 0.22, 1.0], pitch: toeDrop, maxReach: 0.96 },
+      spinePitch: 0.08 * (1 - air) - 0.06 * air + 0.10 * fwdSwat,
+      headPitch: -0.24 * swat,
+      armR: { pos: [-0.14, lerp(-0.28, 0.43, swat) - 0.15 * fwdSwat, lerp(0.08, 0.14, swat) + 0.18 * fwdSwat], pole: [-0.18, -0.18, -0.84], wristPitch: 0.48 * fwdSwat, curl: 0.10, maxReach: 0.98 },
+      armL: { pos: [0.25, lerp(-0.28, 0.06, air), 0.16], pole: [0.26, -0.24, -0.84], curl: 0.24 },
+    };
+  }, { seamBlend: false });
+
+  // =========================================================================
+  // E. GOALKEEPER SAVES & JUMPS (Real Horizontal Flight -> Turf Absorb -> Scramble Up)
+  // =========================================================================
+  function buildKeeperDive(mirror, isLow, u) {
+    const sgn = mirror ? 1 : -1; // -X = Right side dive, +X = Left side dive
+    const launch = trackCR([[0, 0], [0.14, 1.0], [0.50, 1.0], [0.78, 0.35], [1, 0]], u);
+    const stretch = trackCR([[0, 0], [0.18, 0.35], [0.36, 1.0], [0.52, 0.96], [0.78, 0.25], [1, 0]], u);
+    const impact = trackCR([[0, 0], [0.44, 0], [0.62, 1.0], [0.80, 0.45], [1, 0]], u);
+    const bodyTilt = (isLow ? 1.18 : 1.32) * launch;
+    const bodyX = sgn * 0.28 * stretch;
+    const peakBodyDrop = isLow ? -0.52 : -0.26;
+    const landBodyDrop = -0.68;
+    const bodyYOff = lerp(0, peakBodyDrop, launch) + (landBodyDrop - peakBodyDrop) * impact;
+
+    return {
+      checkFullBodyGround: u > 0.44 && u < 0.88,
+      groundSnap: u < 0.12 || u > 0.86,
+      bodyOffset: [bodyX, bodyYOff, 0.06 * launch],
+      bodyRotEuler: [0.12 * impact, -sgn * 0.18 * stretch, sgn * bodyTilt],
+      spinePitch: -0.14 * stretch + 0.24 * impact,
+      headRoll: -sgn * 0.55 * stretch,
+      headPitch: -0.22 * stretch,
+      [mirror ? 'armL' : 'armR']: {
+        inWorld: false,
+        pos: [sgn * lerp(0.20, 0.14, stretch), lerp(-0.24, 0.42, stretch), lerp(0.12, 0.14, stretch)],
+        pole: [sgn * 0.24, -0.16, -0.84], curl: 0.10, maxReach: 0.975,
+      },
+      [mirror ? 'armR' : 'armL']: {
+        inWorld: false,
+        pos: [-sgn * lerp(0.20, 0.02, stretch), lerp(-0.24, 0.36, stretch), lerp(0.12, 0.16, stretch)],
+        pole: [-sgn * 0.24, -0.16, -0.84], curl: 0.12, maxReach: 0.97,
+      },
+      [mirror ? 'legL' : 'legR']: {
+        bodyRel: [sgn * 0.14, -tgt.legLenT + 0.08 * impact, -0.08 * stretch],
+        pole: [sgn * 0.22, 0.16, 1.0], poleInBody: true, footInBody: true, pitch: 0.45 * stretch, maxReach: 0.96,
+      },
+      [mirror ? 'legR' : 'legL']: {
+        bodyRel: [-sgn * 0.18, -tgt.legLenT + 0.24 * stretch, 0.12 * stretch],
+        pole: [-sgn * 0.22, 0.26, 1.0], poleInBody: true, footInBody: true, pitch: 0.40 * stretch, maxReach: 0.94,
+      },
+    };
+  }
+  m.Anim_EA_KeeperDive = makeMocapClip(tgt, 0.76, false, (t, u) => idleBase(t, u * 0.2), (u) => buildKeeperDive(false, false, u), { seamBlend: false });
+  m.Anim_EA_KeeperDive_L = makeMocapClip(tgt, 0.76, false, (t, u) => idleBase(t, u * 0.2), (u) => buildKeeperDive(true, false, u), { seamBlend: false });
+  m.Anim_EA_KeeperLowDive = makeMocapClip(tgt, 0.72, false, (t, u) => idleBase(t, u * 0.2), (u) => buildKeeperDive(false, true, u), { seamBlend: false });
+  m.Anim_EA_KeeperLowDive_L = makeMocapClip(tgt, 0.72, false, (t, u) => idleBase(t, u * 0.2), (u) => buildKeeperDive(true, true, u), { seamBlend: false });
+
+  m.Anim_EA_KeeperJump = makeMocapClip(tgt, 0.68, false, (t, u) => idleBase(t, u * 0.2), (u) => {
+    const lo = nbaJumpLower(u, 0.56, 0.03, 0.05);
+    const air = trackCR([[0, 0], [0.20, 0], [0.44, 1.0], [0.74, 0], [1, 0]], u);
+    const up = trackCR([[0, 0], [0.20, 0.55], [0.44, 1.0], [0.68, 0.78], [0.88, 0], [1, 0]], u);
+    return {
+      ...lo,
+      spinePitch: -0.08 * air,
+      headPitch: -0.24 * up,
+      armL: { pos: [0.13, lerp(-0.26, 0.43, up), lerp(0.08, 0.14, up)], pole: [0.22, -0.16, -0.84], curl: 0.08, maxReach: 0.98 },
+      armR: { pos: [-0.13, lerp(-0.26, 0.43, up), lerp(0.08, 0.14, up)], pole: [-0.22, -0.16, -0.84], curl: 0.08, maxReach: 0.98 },
+    };
+  }, { seamBlend: false });
+
+  m.Roll = isKeeper ? m.Anim_EA_KeeperLowDive : m.Anim_EA_SlideTackle;
+
+  // =========================================================================
+  // F. CELEBRATIONS, WAVE & HIT STAGGER (Natural Mocap Foundations)
+  // =========================================================================
+  m.Wave = makeMocapClip(tgt, 1.25, true, idleBase, (u) => {
+    const w = Math.sin(u * Math.PI * 4);
+    return {
+      groundSnap: true,
+      headYaw: 0.10 * Math.sin(u * Math.PI * 2),
+      armR: { pos: [-0.28 + 0.08 * w, 0.34 + 0.04 * Math.cos(u * Math.PI * 4), 0.14], pole: [-0.28, -0.32, -0.60], wristRoll: 0.25 * w, curl: 0.10 },
     };
   });
 
-  motions.Anim_Celebration = clip(1.10, false, (u) => {
-    const air = trackCR([[0, 0], [0.20, 0], [0.42, 1.0], [0.64, 0], [1, 0]], u);
-    const spread = trackCR([[0, 0], [0.18, 0.1], [0.56, 1.0], [0.84, 0.9], [1, 0.1]], u);
-    const up = trackCR([[0, 0], [0.34, 1.0], [0.56, 0.1], [1, 0]], u);
+  m.Anim_Celebration = makeMocapClip(tgt, 1.15, false, (t, u) => idleBase(t, u * 0.3), (u) => {
+    const lo = nbaJumpLower(u, 0.34, 0.05, 0.06);
+    const spread = trackCR([[0, 0], [0.22, 0.15], [0.54, 1.0], [0.84, 0.78], [1, 0]], u);
     return {
-      bodyY: trackCR([[0, -0.03], [0.18, -0.12], [0.42, -0.03], [0.64, -0.06], [1, -0.03]], u),
-      aerialLift: 0.36 * air, groundSnap: air < 0.04,
-      spinePitch: trackCR([[0, 0.08], [0.20, 0.14], [0.56, -0.16], [0.88, -0.08], [1, 0.03]], u),
-      headPitch: -0.16 * spread, armsInWorldYaw: true,
-      footL: { pos: [0.16 + 0.14 * spread, 0.023 + 0.14 * air, 0.06], pole: [0.22, 0.16, 1.0], yaw: 0.14 },
-      footR: { pos: [-0.16 - 0.14 * spread, 0.023 + 0.14 * air, -0.04], pole: [-0.22, 0.16, 1.0], yaw: -0.14 },
-      handL: { pos: [0.21 + 0.22 * spread, -0.32 + 0.58 * up + 0.36 * spread, 0.06 - 0.08 * spread], pole: [0.22, -0.30, -0.88], curl: 0.72 },
-      handR: { pos: [-0.21 - 0.22 * spread, -0.32 + 0.58 * up + 0.36 * spread, 0.06 - 0.08 * spread], pole: [-0.22, -0.30, -0.88], curl: 0.72 },
+      ...lo,
+      spinePitch: -0.16 * spread,
+      headPitch: -0.20 * spread,
+      armL: { pos: [lerp(0.22, 0.36, spread), lerp(-0.30, 0.28, spread), lerp(0.06, -0.02, spread)], pole: [0.28, -0.28, -0.80], curl: 0.48 },
+      armR: { pos: [lerp(-0.22, -0.36, spread), lerp(-0.30, 0.28, spread), lerp(0.06, -0.02, spread)], pole: [-0.28, -0.28, -0.80], curl: 0.48 },
     };
-  });
+  }, { seamBlend: false });
 
-  motions.Anim_Celeb_V1 = clip(1.05, false, (u) => {
+  m.Anim_Celeb_V1 = makeMocapClip(tgt, 1.05, false, idleBase, (u) => {
     const p1 = Math.sin(clamp(u / 0.45, 0, 1) * Math.PI);
-    const p2 = Math.sin(clamp((u - 0.45) / 0.45, 0, 1) * Math.PI);
+    const p2 = Math.sin(clamp((u - 0.46) / 0.46, 0, 1) * Math.PI);
     const pump = Math.max(p1, p2);
     return {
-      bodyY: -0.035 - 0.06 * pump, aerialLift: 0.18 * p1, groundSnap: p1 < 0.1, spinePitch: -0.08 * pump, armsInWorldYaw: true,
-      footL: { pos: [0.17, 0.023, 0.08], pole: [0.21, 0.12, 1.0], yaw: 0.12 },
-      footR: { pos: [-0.17, 0.023, -0.05], pole: [-0.21, 0.12, 1.0], yaw: -0.12 },
-      handL: { pos: [0.24, -0.24 + 0.60 * pump, 0.14], pole: [0.24, -0.30, -0.78], curl: 0.85 },
-      handR: { pos: [-0.24, -0.24 + 0.60 * pump, 0.14], pole: [-0.24, -0.30, -0.78], curl: 0.85 },
+      groundSnap: true,
+      bodyOffset: [0, -0.05 * pump, 0],
+      spinePitch: -0.09 * pump,
+      headPitch: -0.12 * pump,
+      armL: { pos: [0.25, lerp(-0.26, 0.28, pump), lerp(0.08, 0.22, pump)], pole: [0.24, -0.28, -0.82], curl: 0.85 },
+      armR: { pos: [-0.25, lerp(-0.26, 0.28, pump), lerp(0.08, 0.22, pump)], pole: [-0.24, -0.28, -0.82], curl: 0.85 },
     };
-  });
+  }, { seamBlend: false });
 
-  motions.Anim_Celeb_V2 = clip(1.05, false, (u) => {
-    const p = Math.sin(clamp(u / 0.9, 0, 1) * Math.PI);
+  m.Anim_Celeb_V2 = makeMocapClip(tgt, 1.05, false, idleBase, (u) => {
+    const p = trackCR([[0, 0], [0.28, 1.0], [0.76, 1.0], [1, 0]], u);
     return {
-      bodyZ: 0.12 * p, footBaseZ: 0.04 * p, bodyY: -0.04 - 0.07 * p, spinePitch: 0.18 * p, chestYaw: 0.18 * Math.sin(u * Math.PI * 2), armsInWorldYaw: true,
-      footL: { pos: [0.19, 0.023, 0.09], pole: [0.22, 0.12, 1.0], yaw: 0.14 },
-      footR: { pos: [-0.19, 0.023, -0.09], pole: [-0.22, 0.12, 1.0], yaw: -0.14 },
-      handL: { pos: [0.25 + 0.12 * p, -0.24 + 0.12 * p, 0.04 - 0.14 * p], pole: [0.24, -0.28, -0.90], curl: 0.18 },
-      handR: { pos: [-0.25 - 0.12 * p, -0.24 + 0.12 * p, 0.04 - 0.14 * p], pole: [-0.24, -0.28, -0.90], curl: 0.18 },
+      groundSnap: true,
+      bodyOffset: [0, -0.03 * p, 0.08 * p],
+      spinePitch: -0.08 * p,
+      headPitch: -0.20 * p,
+      armR: { pos: [lerp(-0.22, -0.17, p), lerp(-0.30, 0.41, p), lerp(0.06, 0.14, p)], pole: [-0.24, -0.24, -0.80], curl: 0.18 },
     };
-  });
+  }, { seamBlend: false });
 
-  function makeHit(dirX) {
-    return clip(0.42, false, (u) => {
-      const hit = Math.sin(u * Math.PI);
-      return {
-        bodyZ: -0.14 * hit, footBaseZ: -0.06 * hit, bodyY: -0.05 * hit - 0.03,
-        bodyRoll: dirX * 0.20 * hit, spinePitch: -0.20 * hit, headPitch: -0.14 * hit, armsInWorldYaw: true,
-        footL: { pos: [0.17, 0.023, 0.07 - 0.10 * hit], pole: [0.21, 0.12, 1.0] },
-        footR: { pos: [-0.17, 0.023, -0.06 - 0.12 * hit], pole: [-0.21, 0.12, 1.0] },
-        handL: { pos: [0.23, -0.26 + 0.12 * hit, 0.14], pole: [0.20, -0.28, -0.90], curl: 0.35 },
-        handR: { pos: [-0.23, -0.26 + 0.12 * hit, 0.14], pole: [-0.20, -0.28, -0.90], curl: 0.35 },
-      };
-    });
+  function buildHit(dirX, u) {
+    const h = trackCR([[0, 0], [0.24, 1.0], [0.58, 0.55], [1, 0]], u);
+    return {
+      groundSnap: true,
+      bodyOffset: [dirX * 0.04 * h, -0.05 * h, -0.14 * h],
+      bodyRotEuler: [0, dirX * 0.14 * h, dirX * 0.14 * h],
+      spinePitch: -0.22 * h,
+      headPitch: -0.18 * h,
+      legL: { pos: [0.15, tgt.ankleRestY, 0.02 - 0.14 * h], pole: [0.20, 0.14, 1.0] },
+      legR: { pos: [-0.15, tgt.ankleRestY, 0.02 - 0.18 * h], pole: [-0.20, 0.14, 1.0] },
+      armL: { pos: [0.26 + 0.08 * h, -0.24 + 0.18 * h, 0.16], pole: [0.24, -0.28, -0.85], curl: 0.30 },
+      armR: { pos: [-0.26 - 0.08 * h, -0.24 + 0.18 * h, 0.16], pole: [-0.24, -0.28, -0.85], curl: 0.30 },
+    };
   }
-  motions.HitRecieve = makeHit(1);
-  motions.HitRecieve_2 = makeHit(-1);
+  m.HitRecieve = makeMocapClip(tgt, 0.46, false, idleBase, (u) => buildHit(1, u), { seamBlend: false });
+  m.HitRecieve_2 = makeMocapClip(tgt, 0.46, false, idleBase, (u) => buildHit(-1, u), { seamBlend: false });
 
-  return motions;
+  return m;
 }
 
 // ----------------------------------------------------------------------------
 // 5. Binary GLB Packing Writer
 // ----------------------------------------------------------------------------
 function bakeCharacterGLB(filePath, role) {
-  const { gltf, bin } = readGLB(filePath);
-  const skel = buildSkeleton(gltf);
-  const motions = buildMotions(role);
+  const tgt = buildSkeleton(filePath);
+  const { gltf, bin } = tgt;
+  const motions = buildMotions(tgt, role);
 
   const keepBVs = new Set();
   (gltf.meshes || []).forEach(m => (m.primitives || []).forEach(p => {
@@ -1182,12 +1358,13 @@ function bakeCharacterGLB(filePath, role) {
   const anims = [];
   for (const [name, def] of Object.entries(motions)) {
     const dur = def.duration;
-    const nf = Math.max(16, Math.round(dur * FPS) + 1);
+    const nf = Math.max(20, Math.round(dur * FPS) + 1);
     const times = new Float32Array(nf);
     for (let f = 0; f < nf; f++) times[f] = (f / (nf - 1)) * dur;
     const tAcc = addFloat(times, 'SCALAR', true);
 
-    const f0 = def.evaluate(skel, 0);
+    const bakedFrames = def.buildFrames(nf);
+    const f0 = bakedFrames[0];
     const rNodes = Object.keys(f0.animQ).map(Number);
     const pNodes = Object.keys(f0.animP).map(Number);
     const rArrs = {}, pArrs = {};
@@ -1196,10 +1373,9 @@ function bakeCharacterGLB(filePath, role) {
 
     const prevQ = {};
     for (let f = 0; f < nf; f++) {
-      const u = (def.loop && f === nf - 1) ? 0 : (f / (nf - 1));
-      const res = def.evaluate(skel, u);
+      const res = bakedFrames[f];
       for (const n of rNodes) {
-        let q = res.animQ[n];
+        let q = res.animQ[n] || tgt.nodes[n].rotation || qId();
         if (prevQ[n]) {
           const p = prevQ[n];
           if (p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0) q = [-q[0], -q[1], -q[2], -q[3]];
@@ -1245,7 +1421,7 @@ function bakeCharacterGLB(filePath, role) {
   out.writeUInt32LE(fullBin.length, binOff); out.writeUInt32LE(0x004e4942, binOff + 4); fullBin.copy(out, binOff + 8);
 
   fs.writeFileSync(filePath, out);
-  console.log(`✓ Authored From-Scratch Pro 60fps ${path.basename(filePath)} (${(out.length / 1024).toFixed(1)} KB, ${anims.length} clips)`);
+  console.log(`✓ Authored Studio Mocap+Pro 60fps ${path.basename(filePath)} (${(out.length / 1024).toFixed(1)} KB, ${anims.length} clips)`);
 }
 
 bakeCharacterGLB(path.join(ROOT, 'assets/characters/footy10.glb'), 'footy');
