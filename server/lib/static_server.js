@@ -33,6 +33,8 @@ function serveStaticFile(req, res, pathname, rootDir) {
     const headers = { 'Content-Type': entry.contentType, 'ETag': entry.etag };
     if (entry.ext === '.html' || !allowMemCache) {
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      headers['Pragma'] = 'no-cache';
+      headers['Expires'] = '0';
     } else if (['.glb', '.gltf', '.png', '.jpg', '.mp3', '.wav', '.ogg', '.svg', '.ico'].includes(entry.ext)) {
       headers['Cache-Control'] = 'public, max-age=86400';
     } else {

@@ -8,6 +8,20 @@ const { serveStaticFile } = require('./lib/static_server');
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8099;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const APP_RELEASE_TAG = '14.0.0-release';
+
+function buildMiniAppUrl(baseUrl, startParam = '') {
+  const raw = String(baseUrl || 'https://footy-vs-hoops.onrender.com/').trim();
+  try {
+    const parsed = new URL(raw);
+    parsed.searchParams.set('v', APP_RELEASE_TAG);
+    if (startParam) parsed.searchParams.set('tgWebAppStartParam', startParam);
+    return parsed.toString();
+  } catch (_) {
+    const sep = raw.includes('?') ? '&' : '?';
+    return `${raw}${sep}v=${APP_RELEASE_TAG}${startParam ? `&tgWebAppStartParam=${encodeURIComponent(startParam)}` : ''}`;
+  }
+}
 
 // In-Memory State
 let state = {
@@ -1821,6 +1835,9 @@ const server = http.createServer((req, res) => {
       ok: true,
       service: 'footy-vs-hoops',
       version: '2.1.0',
+      release: APP_RELEASE_TAG,
+      animations: 'v14.0-mocap',
+      audio: 'v14.0-studio',
       uptime: process.uptime(),
       storageAdapter: storage ? storage.name : 'JsonStorageAdapter',
       metrics: {
@@ -2723,7 +2740,7 @@ const server = http.createServer((req, res) => {
           if (text.startsWith('/start') || text.startsWith('/play')) {
             const parts = text.split(' ');
             const startParam = parts.length > 1 ? parts[1].trim() : '';
-            const appUrl = startParam ? `${miniAppUrl}?tgWebAppStartParam=${encodeURIComponent(startParam)}` : miniAppUrl;
+            const appUrl = buildMiniAppUrl(miniAppUrl, startParam);
 
             const welcomeText = loc.startText;
 
@@ -2781,7 +2798,7 @@ const server = http.createServer((req, res) => {
                     [
                       {
                         text: loc.helpPlayBtn,
-                        web_app: { url: miniAppUrl }
+                        web_app: { url: buildMiniAppUrl(miniAppUrl) }
                       }
                     ]
                   ]
@@ -4509,6 +4526,49 @@ if (!ONLINE_MODE_ENABLED) {
   legacyOnline.attachWebSocket(server);
 }
 
+function syncTelegramMenuButtonOnBoot() {
+  if (process.env.NODE_ENV !== 'production') return;
+  if (process.env.RENDER !== 'true' && process.env.SYNC_TELEGRAM_MENU_ON_BOOT !== '1') return;
+  const tokenResult = resolveTelegramBotToken();
+  if (!tokenResult.ok || !tokenResult.token) return;
+  try {
+    const https = require('https');
+    const menuUrl = buildMiniAppUrl(process.env.TELEGRAM_MINI_APP_URL || 'https://footy-vs-hoops.onrender.com/');
+    const payload = JSON.stringify({
+      menu_button: {
+        type: 'web_app',
+        text: 'Play ⚽🏀',
+        web_app: { url: menuUrl }
+      }
+    });
+    const req = https.request({
+      hostname: 'api.telegram.org',
+      port: 443,
+      path: `/bot${tokenResult.token}/setChatMenuButton`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload)
+      }
+    }, (tgRes) => {
+      let body = '';
+      tgRes.on('data', (c) => { body += c; });
+      tgRes.on('end', () => {
+        console.log('Telegram Chat Menu Button synced:', tgRes.statusCode, menuUrl);
+      });
+    });
+    req.setTimeout(8000, () => { try { req.destroy(); } catch (_) {} });
+    req.on('error', (err) => {
+      console.warn('Telegram Chat Menu Button sync error:', err && err.message ? err.message : 'unknown');
+    });
+    req.write(payload);
+    req.end();
+  } catch (err) {
+    console.warn('Telegram Chat Menu Button sync skipped:', err && err.message ? err.message : 'unknown');
+  }
+}
+
 server.listen(PORT, () => {
   console.log(`FOOTY vs HOOPS Master Game & Multiplayer Server running on port ${PORT}`);
+  syncTelegramMenuButtonOnBoot();
 });

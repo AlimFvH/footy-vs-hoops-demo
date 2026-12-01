@@ -8457,6 +8457,14 @@
       }
     };
 
+    var buildVer = document.createElement('div');
+    buildVer.className = 'fvh-build-version';
+    buildVer.style.cssText = 'text-align:center;font-size:11px;font-weight:700;letter-spacing:0.04em;color:rgba(148,163,184,0.72);padding:8px 0 4px;';
+    buildVer.textContent = isRu
+      ? 'FOOTY vs HOOPS · v14.0 (Новые анимации и звук)'
+      : 'FOOTY vs HOOPS · v14.0 (Pro Animations & Audio)';
+    body.appendChild(buildVer);
+
     page.appendChild(body);
     page.appendChild(createScrollBottomSpacer());
     container.appendChild(page);
