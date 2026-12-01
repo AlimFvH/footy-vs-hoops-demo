@@ -2797,14 +2797,95 @@
     });
   }
 
+  function getLevelInfo(totalXp) {
+    var xp = Math.max(0, Number(totalXp || 0));
+    var level = 1;
+    var rest = xp;
+    var need = 100;
+    while (rest >= need && level < 30) {
+      rest -= need;
+      level++;
+      need = Math.round(100 + (level - 1) * 40);
+    }
+    var isMax = level >= 30;
+    var pct = isMax ? 100 : Math.min(100, Math.round((rest / Math.max(1, need)) * 100));
+    return {
+      level: level,
+      totalXp: xp,
+      xpInLevel: rest,
+      xpNeeded: need,
+      isMax: isMax,
+      pct: pct
+    };
+  }
+
+  function updateLiveTopbarElements(app) {
+    if (typeof document === 'undefined' || !app || !app.store || !app.store.data) return;
+    var d = app.store.data;
+    var lvlInfo = getLevelInfo(d.xp || 0);
+    var lvl = Math.max(Number(d.level || 1), Number((d.profile && d.profile.level) || 1), lvlInfo.level);
+    var coinEl = document.querySelector('#fvh-btn-coins span');
+    if (coinEl) coinEl.textContent = (d.coins || 0).toLocaleString();
+    document.querySelectorAll('.fvh-profile-lvl').forEach(function (el) {
+      el.textContent = 'Lv.' + lvl;
+    });
+    document.querySelectorAll('.fvh-topbar-xp-fill').forEach(function (el) {
+      el.style.width = lvlInfo.pct + '%';
+    });
+  }
+
+  function applyServerProgressionSync(app, res) {
+    if (!app || !app.store || !res || !res.ok) return;
+    var prevLvl = 1;
+    if (app.store.data) {
+      prevLvl = Math.max(Number(app.store.data.level || 1), Number((app.store.data.profile && app.store.data.profile.level) || 1), getLevelInfo(app.store.data.xp || 0).level);
+    }
+    var nextXp = Number(res.xp !== undefined ? res.xp : (app.store.data && app.store.data.xp) || 0);
+    var computed = getLevelInfo(nextXp);
+    var nextLvl = Math.max(Number(res.level || 1), computed.level);
+    app.store.update(function (storeData) {
+      if (res.playerId) storeData.playerId = res.playerId;
+      if (res.coins !== undefined) storeData.coins = Number(res.coins);
+      storeData.xp = nextXp;
+      storeData.level = nextLvl;
+      if (!storeData.profile) storeData.profile = {};
+      storeData.profile.level = nextLvl;
+      if (res.upgrades && typeof res.upgrades === 'object') {
+        storeData.upgrades = Object.assign({ power: 1, stamina: 1, keeper: 1, speed: 1 }, storeData.upgrades || {}, res.upgrades);
+      }
+      if (res.packs) storeData.packs = res.packs;
+      if (Array.isArray(res.claimedQuests)) {
+        var merged = Array.isArray(storeData.claimedQuests) ? storeData.claimedQuests.slice() : [];
+        res.claimedQuests.forEach(function (qid) {
+          if (merged.indexOf(qid) === -1) merged.push(qid);
+        });
+        storeData.claimedQuests = merged;
+      }
+    });
+    if (typeof app.store.flush === 'function') app.store.flush();
+    updateLiveTopbarElements(app);
+    if ((res.leveledUp || nextLvl > prevLvl) && nextLvl > 1) {
+      var bonus = Number(res.levelBonusCoins || 0);
+      var lang = getActiveLang();
+      if (app.audio) app.audio.play('claim');
+      showToast(
+        (lang === 'ru'
+          ? ('🏆 НОВЫЙ УРОВЕНЬ: Lv.' + nextLvl + '!')
+          : ('🏆 LEVEL UP: Lv.' + nextLvl + '!')) +
+        (bonus > 0 ? (' +' + bonus + ' FvH Coin') : '')
+      );
+    }
+  }
+
   function syncAuthoritativeEconomy(app, callback) {
     if (!app || !app.store || !app.store.data) return;
     var pid = getAppPlayerId(app);
     var d = app.store.data;
+    var lvlInfo = getLevelInfo(d.xp || 0);
     var currentClaimed = Array.isArray(d.claimedQuests) ? d.claimedQuests : [];
     safeEconomyApi('/api/economy/sync', {
       playerId: pid,
-      playerName: d.playerName || (d.telegramUser && (d.telegramUser.first_name || d.telegramUser.username)) || 'Athlete',
+      playerName: (d.profile && d.profile.nickname) || d.playerName || (d.telegramUser && (d.telegramUser.first_name || d.telegramUser.username)) || 'Athlete',
       stats: d.stats || {},
       selectedCharacter: d.selectedCharacter || null,
       owned: d.owned || [],
@@ -2812,6 +2893,8 @@
       unseenItems: d.unseenItems || [],
       coins: d.coins || 0,
       xp: d.xp || 0,
+      level: Math.max(Number(d.level || 1), Number((d.profile && d.profile.level) || 1), lvlInfo.level),
+      upgrades: d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 },
       photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl) || null,
       telegramUser: d.telegramUser || null,
       claimedQuests: currentClaimed,
@@ -2823,9 +2906,15 @@
             storeData.playerId = res.playerId;
             storeData.coins = res.coins;
             storeData.xp = res.xp;
+            var srvLvl = Math.max(Number(res.level || 1), getLevelInfo(res.xp || 0).level);
+            storeData.level = srvLvl;
+            if (!storeData.profile) storeData.profile = {};
+            storeData.profile.level = srvLvl;
             if (Array.isArray(res.owned)) storeData.owned = res.owned;
             if (Array.isArray(res.unseenItems)) storeData.unseenItems = res.unseenItems;
             if (res.equipped) storeData.equipped = res.equipped;
+            if (res.upgrades) storeData.upgrades = Object.assign({ power: 1, stamina: 1, keeper: 1, speed: 1 }, storeData.upgrades || {}, res.upgrades);
+            if (res.stats) storeData.stats = Object.assign({}, storeData.stats || {}, res.stats);
             if (res.battlePass) storeData.battlePass = res.battlePass;
             if (res.packs) storeData.packs = res.packs;
             if (Array.isArray(res.claimedQuests)) {
@@ -2849,6 +2938,7 @@
           if (app.store && typeof app.store.flush === 'function') {
             app.store.flush();
           }
+          updateLiveTopbarElements(app);
         }
       }
       if (callback) callback(res);
@@ -3454,24 +3544,14 @@
       var curData = (app.store && app.store.data) || {};
       var coins = curData.coins || 0;
       var curPlayerXp = curData.xp || 0;
-      function calcLevelForXp(xp) {
-        var level = 1;
-        var rest = Math.max(0, xp || 0);
-        var need = 100;
-        while (rest >= need && level < 50) {
-          rest -= need;
-          level++;
-          need = Math.round(100 + (level - 1) * 40);
-        }
-        return Math.min(30, level);
-      }
-      var curPlayerLvl = Math.max(curData.level || 1, (curData.profile && curData.profile.level) || 1, (app.store && app.store.level) || 1, calcLevelForXp(curPlayerXp));
+      var curLvlInfo = getLevelInfo(curPlayerXp);
+      var curPlayerLvl = Math.max(curData.level || 1, (curData.profile && curData.profile.level) || 1, (app.store && app.store.level) || 1, curLvlInfo.level);
       var curUp = curData.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 };
 
       var pL = Math.max(1, Math.min(10, curUp.power || 1));
       var sL = Math.max(1, Math.min(10, curUp.stamina || 1));
       var kL = Math.max(1, Math.min(10, curUp.keeper || 1));
-      var spL = Math.max(1, Math.min(10, curUp.speed || curUp.stamina || 1));
+      var spL = Math.max(1, Math.min(10, curUp.speed || 1));
       var avgL = (pL + sL + kL + spL) / 4;
       var ovr = Math.round(70 + ((avgL - 1) / 9) * 29);
 
@@ -3490,14 +3570,16 @@
         '    ' + getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 32) + '' +
         '  </div>' +
         '  <div style="flex:1;min-width:0;">' +
-        '    <div style="font-size:11px;font-weight:900;letter-spacing:1px;color:' + (isFooty ? '#00f0ff' : '#f97316') + ';text-transform:uppercase;">' +
-        (isFooty ? '⚡ FOOTY ATHLETE TRAINING' : '⚡ HOOPS ATHLETE TRAINING') +
+        '    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+        '      <span style="font-size:11px;font-weight:900;letter-spacing:1px;color:' + (isFooty ? '#00f0ff' : '#f97316') + ';text-transform:uppercase;">' + (isFooty ? '⚡ FOOTY TRAINING' : '⚡ HOOPS TRAINING') + '</span>' +
+        '      <span class="fvh-ovr-chip">' + 'OVR ' + ovr + '</span>' +
         '    </div>' +
         '    <div style="font-size:18px;font-weight:900;color:#fff;margin:2px 0;">' + statusTitle + '</div>' +
-        '    <div style="font-size:11.5px;color:var(--text-muted);">' +
-        (lang === 'ru' ? 'Уровень игрока: ' : 'Player Level: ') + '<b style="color:#fff;">Lv.' + curPlayerLvl + '</b> · ' +
-        (lang === 'ru' ? 'Очки прокачки: ' : 'Training Tiers: ') + '<b style="color:#fff;">' + (pL + sL + kL + spL) + ' / 40</b>' +
+        '    <div style="font-size:11.5px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+        '      <span>' + (lang === 'ru' ? 'Уровень: ' : 'Level: ') + '<b style="color:#fff;">Lv.' + curPlayerLvl + '</b> · ' + (pL + sL + kL + spL) + '/40</span>' +
+        '      <span style="color:#38bdf8;font-weight:800;">' + (curLvlInfo.isMax ? (curPlayerXp + ' XP MAX') : (curLvlInfo.xpInLevel + '/' + curLvlInfo.xpNeeded + ' XP')) + '</span>' +
         '    </div>' +
+        '    <div class="fvh-profile-xp-bar" style="margin-top:6px;height:6px;"><div class="fvh-profile-xp-fill ' + curChar + '" style="width:' + curLvlInfo.pct + '%;"></div></div>' +
         '  </div>' +
         '</div>';
       body.appendChild(heroBanner);
@@ -3635,15 +3717,16 @@
               }
               upBtn.disabled = true;
               var pid = getAppPlayerId(app);
-              var serverSkill = (sk.key === 'speed') ? 'stamina' : sk.key;
+              var serverSkill = sk.key;
               safeEconomyApi('/api/economy/upgrade', { playerId: pid, skill: serverSkill, level: curPlayerLvl, xp: curPlayerXp }).then(function (res) {
                 if (res && res.ok) {
                   app.store.update(function (d) {
                     d.coins = res.coins;
-                    if (!d.upgrades) d.upgrades = {};
+                    if (!d.upgrades) d.upgrades = { power: 1, stamina: 1, keeper: 1, speed: 1 };
+                    if (res.upgrades) d.upgrades = Object.assign({ power: 1, stamina: 1, keeper: 1, speed: 1 }, d.upgrades, res.upgrades);
                     d.upgrades[sk.key] = res.level;
-                    if (sk.key === 'speed') d.upgrades.speed = res.level;
                   });
+                  updateLiveTopbarElements(app);
                   app.audio.play('claim');
                   if (navigator.vibrate) try { navigator.vibrate([60, 40, 100]); } catch (e) {}
                   showToast('⚡ ' + sk.name + ' ' + (lang === 'ru' ? 'прокачан до Lvl ' : 'upgraded to Lvl ') + res.level + '!');
@@ -3734,6 +3817,29 @@
     var previewNavRow = document.createElement('div');
     previewNavRow.className = 'fvh-wrd-cycle-row';
 
+    var animPreviewBar = document.createElement('div');
+    animPreviewBar.className = 'fvh-wrd-anim-row';
+    var animButtons = [
+      { id: 'Idle', label: lang === 'ru' ? 'Стойка' : 'Idle', icon: '🧍' },
+      { id: curChar === 'hoops' ? 'Anim_2K_JumpShot' : 'Anim_EA_PowerStrike', label: curChar === 'hoops' ? (lang === 'ru' ? 'Бросок' : 'Shot') : (lang === 'ru' ? 'Удар' : 'Kick'), icon: '⚡' },
+      { id: 'Anim_Celebration', label: lang === 'ru' ? 'Эмоция' : 'Emote', icon: '🏆' }
+    ];
+    animButtons.forEach(function (ab, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fvh-wrd-anim-chip' + (idx === 0 ? ' active' : '');
+      btn.innerHTML = '<span>' + ab.icon + '</span><span>' + ab.label + '</span>';
+      btn.onclick = function () {
+        app.audio.play('click');
+        animPreviewBar.querySelectorAll('.fvh-wrd-anim-chip').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        if (window.CharactersGLB && typeof window.CharactersGLB.playWardrobePreviewAnim === 'function') {
+          window.CharactersGLB.playWardrobePreviewAnim(ab.id);
+        }
+      };
+      animPreviewBar.appendChild(btn);
+    });
+
     var equipSlotList = document.createElement('div');
     equipSlotList.className = 'fvh-equipped-list';
 
@@ -3741,12 +3847,23 @@
     selectBtn.className = 'btn primary block';
     selectBtn.style.marginTop = '12px';
 
+    var trainCtaBtn = document.createElement('button');
+    trainCtaBtn.type = 'button';
+    trainCtaBtn.className = 'btn block fvh-wrd-upgrades-cta';
+    trainCtaBtn.innerHTML = '<span>⚡</span><span>' + (lang === 'ru' ? 'Навыки и Прокачка' : 'Skills & Training') + '</span>';
+    trainCtaBtn.onclick = function () {
+      app.audio.play('click');
+      app.go('upgrades');
+    };
+
     previewCol.appendChild(avatarBox);
     previewCol.appendChild(previewNavRow);
+    previewCol.appendChild(animPreviewBar);
     previewCol.appendChild(charName);
     previewCol.appendChild(charRole);
     previewCol.appendChild(equipSlotList);
     previewCol.appendChild(selectBtn);
+    previewCol.appendChild(trainCtaBtn);
 
     // 3D tryon iframe removed in favor of authentic stylized athlete
     layout.appendChild(previewCol);
@@ -4498,9 +4615,9 @@
   }
 
   // Build Quests & Mission Operations Board Page (3 Separated Top-Level Categories)
-  // Build Quests & Social Ops Page (Strictly 2 tabs: Invite a Friend & Social Tasks)
+  // Build Quests & Mission Operations Board Page (3 Tabs: Gameplay, Social, Invite Friends)
   function buildQuestsPage(app, initialMainTab) {
-    var curMainTab = initialMainTab === 'social' ? 'social' : 'referrals';
+    var curMainTab = (initialMainTab === 'social') ? 'social' : (initialMainTab === 'referrals' ? 'referrals' : 'gameplay');
 
     var container = document.createElement('div');
     container.className = 'screen solid page-screen has-nav';
@@ -4528,14 +4645,15 @@
     var body = document.createElement('div');
     body.className = 'page-body fvh-quests-container';
 
-    // Top Navigation (2 Tabs Only)
+    // Top Navigation (3 Tabs: Gameplay Quests, Social Tasks, Invite Friends)
     var mainSeg = document.createElement('div');
-    mainSeg.className = 'seg fvh-quest-top-nav';
+    mainSeg.className = 'seg fvh-quest-top-nav fvh-quest-top-nav--3';
     mainSeg.style.marginBottom = '14px';
 
     var mainTabs = [
-      { id: 'referrals', icon: '👥', label: tr('tabInviteFriends') },
-      { id: 'social', icon: '🌐', label: tr('tabSocialTasks') }
+      { id: 'gameplay', icon: '⚡', label: tr('tabGameplay') },
+      { id: 'social', icon: '🌐', label: tr('tabSocialTasks') },
+      { id: 'referrals', icon: '👥', label: tr('tabInviteFriends') }
     ];
 
     mainTabs.forEach(function (mt) {
@@ -5006,6 +5124,10 @@
                     else d.coins = (d.coins || 0) + 50;
                     if (res.xp !== undefined) d.xp = res.xp;
                     else d.xp = (d.xp || 0) + 50;
+                    var lvInfo = getLevelInfo(d.xp || 0);
+                    d.level = Math.max(Number(res.level || 1), lvInfo.level);
+                    if (!d.profile) d.profile = {};
+                    d.profile.level = d.level;
                     if (!d.transactions) d.transactions = [];
                     d.transactions.unshift({
                       id: 'tx_quest_' + task.id + '_' + Date.now(),
@@ -5015,6 +5137,7 @@
                       timestamp: Date.now()
                     });
                   });
+                  updateLiveTopbarElements(app);
                   app.audio.play('claim');
                   showToast((lang === 'ru') ? '⭐ +50 FvH Coin получено!' : '⭐ +50 FvH Coin claimed!');
                   renderSocialTab();
@@ -5095,6 +5218,10 @@
                   else d.coins = (d.coins || 0) + 50;
                   if (res.xp !== undefined) d.xp = res.xp;
                   else d.xp = (d.xp || 0) + 50;
+                  var lvInfo = getLevelInfo(d.xp || 0);
+                  d.level = Math.max(Number(res.level || 1), lvInfo.level);
+                  if (!d.profile) d.profile = {};
+                  d.profile.level = d.level;
                   if (!d.transactions) d.transactions = [];
                   d.transactions.unshift({
                     id: 'tx_quest_' + task.id + '_' + Date.now(),
@@ -5104,6 +5231,7 @@
                     timestamp: Date.now()
                   });
                 });
+                updateLiveTopbarElements(app);
                 app.audio.play('claim');
                 showToast((lang === 'ru') ? '⭐ +50 FvH Coin получено!' : '⭐ +50 FvH Coin claimed!');
                 renderSocialTab();
@@ -5223,8 +5351,196 @@
       }
     }
 
+    function renderGameplayTab() {
+      contentArea.innerHTML = '';
+      var lang = getActiveLang();
+      var isRu = (lang === 'ru');
+      var qMod = (typeof window !== 'undefined' && window.__fvhQuests) ? window.__fvhQuests : null;
+      var now = new Date();
+      var saveData = (app && app.store && app.store.data) || {};
+      if (!saveData.quests) {
+        saveData.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+      }
+      if (qMod && typeof qMod.rollPeriods === 'function') {
+        qMod.rollPeriods(saveData, now);
+      }
+      var dailyKey = saveData.quests.dailyKey || (now.toISOString().slice(0, 10));
+      var weeklyKey = saveData.quests.weeklyKey || 'week';
+      var dailyQuests = (qMod && typeof qMod.activeDaily === 'function')
+        ? qMod.activeDaily(now)
+        : [
+            { id: 'd_matches3', metric: 'matches', target: 3, coins: 60, xp: 20, title: 'q.matches' },
+            { id: 'd_win1', metric: 'wins', target: 1, coins: 50, xp: 20, title: 'q.wins' },
+            { id: 'd_goals3', metric: 'goals', target: 3, coins: 70, xp: 25, title: 'q.goals' }
+          ];
+      var weeklyQuests = (qMod && typeof qMod.activeWeekly === 'function')
+        ? qMod.activeWeekly(now)
+        : [
+            { id: 'w_matches12', metric: 'matches', target: 12, coins: 300, xp: 120, pack: 'clash', title: 'q.matches' },
+            { id: 'w_wins6', metric: 'wins', target: 6, coins: 350, xp: 140, pack: 'clash', title: 'q.wins' },
+            { id: 'w_hard1', metric: 'winHard', target: 1, coins: 400, xp: 150, pack: 'clash', title: 'q.winHard' }
+          ];
+
+      function formatCountdown(ms) {
+        var totalMin = Math.max(1, Math.floor((ms || 0) / 60000));
+        var d = Math.floor(totalMin / 1440);
+        var h = Math.floor((totalMin % 1440) / 60);
+        var m = totalMin % 60;
+        if (d > 0) return isRu ? (d + 'д ' + h + 'ч') : (d + 'd ' + h + 'h');
+        return isRu ? (h + 'ч ' + m + 'м') : (h + 'h ' + m + 'm');
+      }
+
+      function formatQuestTitle(q) {
+        var n = q.target || 1;
+        var mapRu = {
+          'q.matches': 'Сыграть матчей: ' + n,
+          'q.wins': 'Победить в матчах: ' + n,
+          'q.goals': 'Забить голов в FOOTY: ' + n,
+          'q.points': 'Набрать очков в HOOPS: ' + n,
+          'q.tackles': 'Отборов и перехватов: ' + n,
+          'q.threes': 'Попасть трёхочковых: ' + n,
+          'q.dunks': 'Сделать данков: ' + n,
+          'q.footyMatches': 'Матчей в Футбол: ' + n,
+          'q.hoopsMatches': 'Матчей в Баскетбол: ' + n,
+          'q.winHard': 'Победа на сложности HARD'
+        };
+        var mapEn = {
+          'q.matches': 'Matches played: ' + n,
+          'q.wins': 'Matches won: ' + n,
+          'q.goals': 'Goals scored in FOOTY: ' + n,
+          'q.points': 'Points scored in HOOPS: ' + n,
+          'q.tackles': 'Tackles or steals: ' + n,
+          'q.threes': 'Three-pointers made: ' + n,
+          'q.dunks': 'Dunks scored: ' + n,
+          'q.footyMatches': 'FOOTY matches played: ' + n,
+          'q.hoopsMatches': 'HOOPS matches played: ' + n,
+          'q.winHard': 'Win a match on Hard'
+        };
+        return (isRu ? mapRu[q.title] : mapEn[q.title]) || q.id;
+      }
+
+      function getQuestSportIcon(q) {
+        if (q.metric === 'goals' || q.metric === 'footyMatches' || q.metric === 'tackles') return '⚽';
+        if (q.metric === 'points' || q.metric === 'hoopsMatches' || q.metric === 'threes' || q.metric === 'dunks') return '🏀';
+        return '⚡';
+      }
+
+      function renderQuestSection(titleText, timerText, questsList, periodKey) {
+        var sec = document.createElement('div');
+        sec.className = 'fvh-gp-quest-section';
+        sec.innerHTML =
+          '<div class="fvh-gp-section-head">' +
+          '  <span class="fvh-gp-section-title">' + titleText + '</span>' +
+          '  <span class="fvh-gp-section-timer">⏳ ' + timerText + '</span>' +
+          '</div>';
+
+        var claimedArr = getClaimedList();
+        questsList.forEach(function (q) {
+          var qPeriodId = q.id + '@' + periodKey;
+          var cur = Math.min(q.target || 1, Number((saveData.quests && saveData.quests.progress && saveData.quests.progress[q.id]) || 0));
+          var isClaimed = Boolean((saveData.quests && saveData.quests.claimed && saveData.quests.claimed[q.id]) || claimedArr.indexOf(qPeriodId) !== -1);
+          var isReady = !isClaimed && cur >= (q.target || 1);
+          var pct = Math.min(100, Math.round((cur / Math.max(1, q.target || 1)) * 100));
+
+          var card = document.createElement('div');
+          card.className = 'fvh-gp-quest-card' + (isClaimed ? ' is-claimed' : (isReady ? ' is-ready' : ''));
+          card.innerHTML =
+            '<div class="fvh-gp-q-top">' +
+            '  <div class="fvh-gp-q-icon">' + getQuestSportIcon(q) + '</div>' +
+            '  <div class="fvh-gp-q-main">' +
+            '    <div class="fvh-gp-q-title">' + escapeHtml(formatQuestTitle(q)) + '</div>' +
+            '    <div class="fvh-gp-q-rewards">' +
+            '      <span class="fvh-gp-rew coins">' + getFvhCoinSvg('inline') + ' +' + q.coins + '</span>' +
+            '      <span class="fvh-gp-rew xp">⭐ +' + q.xp + ' XP</span>' +
+            (q.pack ? '<span class="fvh-gp-rew pack">🎁 +1 Pack</span>' : '') +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="fvh-gp-q-cta"></div>' +
+            '</div>' +
+            '<div class="fvh-gp-q-progress-row">' +
+            '  <div class="fvh-gp-q-bar"><div class="fvh-gp-q-fill' + (isReady || isClaimed ? ' full' : '') + '" style="width:' + pct + '%;"></div></div>' +
+            '  <span class="fvh-gp-q-count">' + cur + ' / ' + (q.target || 1) + '</span>' +
+            '</div>';
+
+          var ctaWrap = card.querySelector('.fvh-gp-q-cta');
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          if (isClaimed) {
+            btn.className = 'btn small fvh-gp-claim-btn done';
+            btn.disabled = true;
+            btn.textContent = isRu ? '✓ Получено' : '✓ Claimed';
+          } else if (isReady) {
+            btn.className = 'btn small primary fvh-gp-claim-btn ready';
+            btn.textContent = isRu ? '🎁 Забрать' : '🎁 Claim';
+            btn.onclick = function () {
+              btn.disabled = true;
+              btn.textContent = '...';
+              var pid = getPlayerId();
+              safeEconomyApi('/api/economy/reward', {
+                playerId: pid,
+                rewardType: 'quest',
+                questId: qPeriodId
+              }).then(function (res) {
+                app.store.update(function (d) {
+                  if (!d.quests) d.quests = { dailyKey: dailyKey, weeklyKey: weeklyKey, progress: {}, claimed: {}, verification: {} };
+                  if (!d.quests.claimed) d.quests.claimed = {};
+                  d.quests.claimed[q.id] = true;
+                  if (!Array.isArray(d.claimedQuests)) d.claimedQuests = [];
+                  if (d.claimedQuests.indexOf(qPeriodId) === -1) d.claimedQuests.push(qPeriodId);
+                  if (!res || !res.ok) {
+                    d.coins = (d.coins || 0) + (q.coins || 0);
+                    d.xp = (d.xp || 0) + (q.xp || 0);
+                    var li = getLevelInfo(d.xp);
+                    d.level = Math.max(Number(d.level || 1), li.level);
+                    if (!d.profile) d.profile = {};
+                    d.profile.level = d.level;
+                  }
+                });
+                if (res && res.ok) {
+                  applyServerProgressionSync(app, res);
+                } else {
+                  updateLiveTopbarElements(app);
+                }
+                if (app.audio) app.audio.play('claim');
+                showToast(isRu ? ('🎁 Получено +' + q.coins + ' FvH и +' + q.xp + ' XP!') : ('🎁 Claimed +' + q.coins + ' FvH & +' + q.xp + ' XP!'));
+                renderGameplayTab();
+              });
+            };
+          } else {
+            btn.className = 'btn small fvh-gp-go-btn';
+            btn.textContent = isRu ? 'В матч →' : 'Play →';
+            btn.onclick = function () {
+              app.audio.play('click');
+              app.go('mode');
+            };
+          }
+          ctaWrap.appendChild(btn);
+          sec.appendChild(card);
+        });
+        return sec;
+      }
+
+      var msDay = (qMod && typeof qMod.msUntilNextDay === 'function') ? qMod.msUntilNextDay(now) : 3600000;
+      var msWeek = (qMod && typeof qMod.msUntilNextWeek === 'function') ? qMod.msUntilNextWeek(now) : 86400000;
+
+      contentArea.appendChild(renderQuestSection(
+        isRu ? '⚡ Ежедневные задания' : '⚡ Daily Missions',
+        formatCountdown(msDay),
+        dailyQuests,
+        dailyKey
+      ));
+      contentArea.appendChild(renderQuestSection(
+        isRu ? '🏆 Еженедельные испытания' : '🏆 Weekly Challenges',
+        formatCountdown(msWeek),
+        weeklyQuests,
+        weeklyKey
+      ));
+    }
+
     function renderQuestsPage() {
-      if (curMainTab === 'referrals') {
+      if (curMainTab === 'gameplay') {
+        renderGameplayTab();
+      } else if (curMainTab === 'referrals') {
         renderReferralsTab();
       } else {
         renderSocialTab();
@@ -6479,6 +6795,7 @@
       : (matches + (isRu ? ' матчей' : ' matches'));
 
     var tier = getTierInfo(place, isRu);
+    var athLvl = ath.level || getLevelInfo(ath.xp || 0).level;
     var athOvr = Math.min(99, Math.max(75, Math.round(82 + (ath.score || 0) / 250)));
 
     return '<div class="fvh-podium-col ' + pClass + (isHoops ? ' is-hoops' : ' is-footy') + '">' +
@@ -6486,7 +6803,7 @@
       '<div class="fvh-podium-avatar-box ' + (isHoops ? 'hoops-halo' : 'footy-halo') + '">' + avatarHtml + '</div>' +
       '<div class="fvh-podium-name" title="' + escapeHtml(ath.name) + '">' + escapeHtml(ath.name) + '</div>' +
       '<div class="fvh-podium-meta-row">' +
-      teamTag +
+      teamTag + ' <span class="fvh-lb-lvl-chip">Lv.' + athLvl + '</span>' +
       '</div>' +
       '<div class="fvh-podium-score">' + (ath.score || 0).toLocaleString() + ' <small style="font-size:10px;opacity:0.85;">' + tr('ptsUnit') + '</small></div>' +
       '<div class="fvh-podium-winrate">' + statsText + '</div>' +
@@ -6803,6 +7120,7 @@
     var pScore = (pData.score || 0).toLocaleString();
     var pChar = pData.char || myChar || 'footy';
     var isFootyChar = (pChar === 'footy');
+    var pLvlVal = pData.level || getLevelInfo((app.store && app.store.data && app.store.data.xp) || 0).level;
 
     var myCard = document.createElement('div');
     myCard.className = 'fvh-lb-my-standing-card ' + pChar;
@@ -6816,6 +7134,7 @@
       '    <div class="fvh-lb-my-name-row">' +
       '      <span class="fvh-lb-my-name">' + escapeHtml(pData.name || (isRu ? 'Вы' : 'You')) + '</span>' +
       '      <span class="fvh-team-pill ' + (isFootyChar ? 'footy' : 'hoops') + '">' + (isFootyChar ? '⚽ FOOTY' : '🏀 HOOPS') + '</span>' +
+      '      <span class="fvh-lb-lvl-chip">Lv.' + pLvlVal + '</span>' +
       '    </div>' +
       '    <div class="fvh-lb-my-record">' +
       (pTotalM > 0 ? (pWins + 'W - ' + pLosses + 'L · ' + pWinRate + '% ' + (isRu ? 'побед' : 'wins')) : (isRu ? 'Матчей пока нет' : 'No matches yet')) +
@@ -6839,25 +7158,27 @@
     };
     body.appendChild(myCard);
 
-    // Sponsor / Advertising Slot on Leaderboard
-    var adBanner = document.createElement('div');
-    adBanner.className = 'fvh-lb-ad-banner';
-    adBanner.style.cssText = 'margin:10px 0 14px;padding:12px 16px;border-radius:14px;background:rgba(15,23,42,0.85);border:1.5px dashed rgba(0,240,255,0.4);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;letter-spacing:0.8px;font-size:12px;color:#38bdf8;text-transform:uppercase;box-shadow:0 4px 16px rgba(0,0,0,0.3);';
-    var adBadge = document.createElement('span');
-    adBadge.style.cssText = 'padding:3px 8px;border-radius:6px;background:linear-gradient(135deg,#00f0ff,#0284c7);color:#020617;font-size:10px;font-weight:900;letter-spacing:0.5px;';
-    adBadge.textContent = 'AD';
-    var adText = document.createElement('span');
-    adText.textContent = isRu ? 'Здесь может быть ваша реклама' : 'YOUR AD HERE';
-    adBanner.appendChild(adBadge);
-    adBanner.appendChild(adText);
-    body.appendChild(adBanner);
+    // Season 1 Live Rewards & Airdrop Boost Strip
+    var seasonPromo = document.createElement('div');
+    seasonPromo.className = 'fvh-lb-season-strip';
+    seasonPromo.innerHTML =
+      '<div class="fvh-lb-season-left">' +
+      '  <span class="fvh-lb-season-badge">' + (data.isPrelaunch ? '⏳ S1 PRE' : '🔥 SEASON 1') + '</span>' +
+      '  <span class="fvh-lb-season-text">' + (isRu ? 'Топ-100 рейтинга получают до 3.0x $FOOTY/$HOOPS Airdrop' : 'Top 100 leaderboard earns up to 3.0x $FOOTY/$HOOPS Airdrop') + '</span>' +
+      '</div>' +
+      '<span class="fvh-lb-season-arrow">➔</span>';
+    seasonPromo.onclick = function () {
+      app.audio.play('click');
+      app.go('airdrop');
+    };
+    body.appendChild(seasonPromo);
 
     // 3. Team Rivalry Balance Card (Compact Clash Card)
     var scoreboardCard = document.createElement('div');
     scoreboardCard.className = 'fvh-war-scoreboard-card';
     scoreboardCard.innerHTML =
       '<div class="fvh-war-scoreboard-head">' +
-      '  <span class="fvh-war-live-pill">' + (data.isPrelaunch ? ('⏳ ' + (isRu ? 'ПРЕДСЕЗОН' : 'PRE-LAUNCH')) : ('🔴 ' + (isRu ? 'ПРЯМОЙ ЭФИР' : 'LIVE CLASH'))) + '</span>' +
+      '  <span class="fvh-war-live-pill">' + (data.isPrelaunch ? ('⏳ ' + (isRu ? 'ПРЕДСЕЗОН' : 'PRE-LAUNCH')) : ('🟢 ' + (isRu ? 'СЕЗОН 1 · АКТИВЕН' : 'SEASON 1 LIVE'))) + '</span>' +
       '  <span class="fvh-war-rule-tag">' + (data.isPrelaunch ? ('⏳ ' + (isRu ? 'Скоро запуск' : 'Season Coming Soon')) : ('⏳ ' + tr('warSeasonTimer', { d: data.seasonDaysLeft || 14 }))) + '</span>' +
       '</div>' +
       '<div class="fvh-war-clash-grid">' +
@@ -7036,6 +7357,7 @@
           : (matches + (isRu ? ' матчей' : ' matches'));
         var tier = getTierInfo(ath.rank || 999, isRu);
         var athOvr = Math.min(99, Math.max(70, Math.round(75 + (ath.score || 0) / 300)));
+        var athRowLvl = ath.level || getLevelInfo(ath.xp || 0).level;
 
         var row = document.createElement('div');
         row.className = 'fvh-leaderboard-row' + (ath.isCurrentUser ? ' is-me' : '') + (isHoops ? ' row-hoops' : ' row-footy');
@@ -7047,6 +7369,7 @@
           '<div class="fvh-lb-info">' +
           '  <div class="fvh-lb-name">' +
           escapeHtml(ath.name) + (ath.isCurrentUser ? ' <span class="fvh-me-badge">' + (isRu ? 'ВЫ' : 'YOU') + '</span>' : '') +
+          '    <span class="fvh-lb-lvl-chip">Lv.' + athRowLvl + '</span>' +
           '    <span class="fvh-tier-pill ' + tier.tier + '">' + tier.label + '</span>' +
           '  </div>' +
           '  <div class="fvh-lb-club">' +
@@ -7100,7 +7423,7 @@
         (myChar === 'footy' ? '⚽ ' + tr('teamFootball') : '🏀 ' + tr('teamBasketball')) + ' · ' + (isRu ? 'Ваша позиция в таблице' : 'Your Rank') +
         '  </div>' +
         '  <div class="fvh-lb-sticky-sub">' +
-        (data.player.pointsToNext > 0 ? tr('pointsToNext', { n: data.player.pointsToNext }) : (isRu ? 'Сезон 1 · Предзапуск' : 'Season 1 · Pre-Launch')) +
+        (data.player.pointsToNext > 0 ? tr('pointsToNext', { n: data.player.pointsToNext }) : (data.isPrelaunch ? (isRu ? 'Сезон 1 · Предзапуск' : 'Season 1 · Pre-Launch') : (isRu ? 'Сезон 1 · Лидер таблицы' : 'Season 1 · Rank Leader'))) +
         '  </div>' +
         '</div>' +
         '<div class="fvh-lb-sticky-score">' +
@@ -7150,24 +7473,33 @@
         '  <div style="font-weight:900;letter-spacing:1px;font-size:14px;color:var(--text-pure);">' + tr('syncingRankings') + '</div>' +
         '</div>';
 
-      fetchLeaderboardData(curCategory, curTimeframe, app, function (data) {
-        body.innerHTML = '';
-        renderWarScoreboardAndRankings(
-          body,
-          data,
-          app,
-          function (newCat) {
-            curCategory = newCat;
-            loadLeaderboard();
-          },
-          function (newTime) {
-            curTimeframe = newTime;
-            loadLeaderboard();
-          },
-          curCategory,
-          curTimeframe
-        );
-      });
+      function fetchAndRender() {
+        fetchLeaderboardData(curCategory, curTimeframe, app, function (data) {
+          body.innerHTML = '';
+          renderWarScoreboardAndRankings(
+            body,
+            data,
+            app,
+            function (newCat) {
+              curCategory = newCat;
+              loadLeaderboard();
+            },
+            function (newTime) {
+              curTimeframe = newTime;
+              loadLeaderboard();
+            },
+            curCategory,
+            curTimeframe
+          );
+        });
+      }
+
+      if (app && app.store && app.store.data && (!app._lastLbSyncTs || Date.now() - app._lastLbSyncTs > 1500)) {
+        app._lastLbSyncTs = Date.now();
+        syncAuthoritativeEconomy(app, fetchAndRender);
+      } else {
+        fetchAndRender();
+      }
     }
 
     loadLeaderboard();
@@ -7365,17 +7697,13 @@
     var idCard = document.createElement('div');
     idCard.className = 'fvh-profile-id-card fvh-profile-id-card--pro ' + chosenTeam;
     var curXp = Math.max(0, Number(d.xp || 0));
-    var calcLvl = 1;
-    var xpRest = curXp;
-    var xpNeed = 100;
-    while (xpRest >= xpNeed && calcLvl < 30) {
-      xpRest -= xpNeed;
-      calcLvl++;
-      xpNeed = Math.round(100 + (calcLvl - 1) * 40);
-    }
+    var lvlInfo = getLevelInfo(curXp);
+    var calcLvl = lvlInfo.level;
+    var xpRest = lvlInfo.xpInLevel;
+    var xpNeed = lvlInfo.xpNeeded;
     var displayLvl = Math.max(Number(d.level || 1), Number((d.profile && d.profile.level) || 1), calcLvl);
     var isMaxLvl = displayLvl >= 30;
-    var xpPct = isMaxLvl ? 100 : Math.min(100, Math.round((xpRest / Math.max(1, xpNeed)) * 100));
+    var xpPct = isMaxLvl ? 100 : lvlInfo.pct;
 
     idCard.innerHTML =
       '<div class="fvh-profile-avatar-wrap">' +
@@ -7427,6 +7755,34 @@
       '</div>' +
       '</div>';
     body.appendChild(statsCard);
+
+    // 1.7 Athlete Skills & Training Access Card
+    var upCur = d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 };
+    var pLvlPr = Math.max(1, Math.min(10, upCur.power || 1));
+    var sLvlPr = Math.max(1, Math.min(10, upCur.stamina || 1));
+    var spLvlPr = Math.max(1, Math.min(10, upCur.speed || 1));
+    var kLvlPr = Math.max(1, Math.min(10, upCur.keeper || 1));
+    var prOvr = Math.round(70 + (((pLvlPr + sLvlPr + spLvlPr + kLvlPr) / 4 - 1) / 9) * 29);
+
+    var skillsCard = document.createElement('div');
+    skillsCard.className = 'fvh-card-panel fvh-profile-skills-card';
+    skillsCard.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+      '  <div>' +
+      '    <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;text-transform:uppercase;color:' + (isFooty ? '#38bdf8' : '#fb923c') + ';">⚡ ' + tr('upgradesTitle') + ' · OVR ' + prOvr + '</div>' +
+      '    <div style="font-size:12px;color:#cbd5e1;margin-top:4px;font-weight:700;">' +
+      (lang === 'ru'
+        ? ('Сила Lv.' + pLvlPr + ' · Скорость Lv.' + spLvlPr + ' · Выносливость Lv.' + sLvlPr + ' · Защита Lv.' + kLvlPr)
+        : ('Power Lv.' + pLvlPr + ' · Speed Lv.' + spLvlPr + ' · Stamina Lv.' + sLvlPr + ' · Defense Lv.' + kLvlPr)) +
+      '    </div>' +
+      '  </div>' +
+      '  <button type="button" class="btn primary small fvh-profile-go-upgrades">' + (lang === 'ru' ? 'Прокачать →' : 'Train →') + '</button>' +
+      '</div>';
+    skillsCard.querySelector('.fvh-profile-go-upgrades').onclick = function () {
+      app.audio.play('click');
+      app.go('upgrades');
+    };
+    body.appendChild(skillsCard);
 
     // Edit Name Modal Handler
     var editBtn = idCard.querySelector('.fvh-btn-edit-name');
@@ -8315,7 +8671,7 @@
     // 2. Multilingual Language Selector (All 15 Languages)
     var langPanel = document.createElement('div');
     langPanel.className = 'fvh-card-panel';
-    var curLang = st.lang || 'ru';
+    var curLang = String(st.lang || getActiveLang() || 'ru').toLowerCase().slice(0, 2);
     langPanel.innerHTML =
       '<div class="fvh-panel-head">🌐 ' + tr('interfaceLang') + '</div>' +
       '<p style="font-size:12px;color:var(--text-muted);margin:4px 0 10px;">' + tr('langDesc') + '</p>' +
@@ -8379,6 +8735,7 @@
 
     var langSelect = langPanel.querySelector('#fvh-select-lang');
     langSelect.value = curLang;
+    if (langSelect.selectedIndex < 0) langSelect.value = 'ru';
     langSelect.onchange = function () {
       applyNewLanguage(langSelect.value);
     };
@@ -9351,7 +9708,8 @@
     var topbar = document.createElement('header');
     topbar.className = 'fvh-topbar';
     var playerDisplayName = (d.profile && d.profile.nickname) || d.playerName || (d.telegramUser && (d.telegramUser.first_name || d.telegramUser.username)) || 'Alim';
-    var playerLevel = (d.profile && d.profile.level) ? d.profile.level : (d.level || 1);
+    var lvlInfo = getLevelInfo(d.xp || 0);
+    var playerLevel = Math.max(Number(d.level || 1), Number((d.profile && d.profile.level) || 1), lvlInfo.level);
     var shortName = playerDisplayName.length > 8 ? (playerDisplayName.slice(0, 7) + '…') : playerDisplayName;
 
     topbar.innerHTML =
@@ -9363,7 +9721,7 @@
       '<button class="fvh-pill gold" id="fvh-btn-coins" title="' + tr('shop') + '">' + getFvhCoinSvg('inline') + ' <span>' + (d.coins || 0).toLocaleString() + '</span></button>' +
       '<button class="fvh-pill icon-only" id="fvh-btn-leaderboard" title="' + tr('leaderboard') + '">' + getUiIconSvg('trophy', 17) + '</button>' +
       '<button class="fvh-pill icon-only" id="fvh-btn-settings" title="' + tr('settings') + '">' + getUiIconSvg('settings', 17) + '</button>' +
-      '<button class="fvh-pill fvh-btn-topbar-profile" id="fvh-btn-profile" title="' + tr('profile') + '"><span class="fvh-topbar-avatar-mini">' + getPlayerAvatarHtml({ photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl), character: curChar, extraClass: 'mini-avatar' }) + '</span><span class="fvh-profile-name">' + escapeHtml(shortName) + '</span><span class="fvh-profile-lvl" style="font-size:10px;opacity:0.75;margin-left:3px;">Lv.' + playerLevel + '</span></button>' +
+      '<button class="fvh-pill fvh-btn-topbar-profile" id="fvh-btn-profile" title="' + tr('profile') + '"><span class="fvh-topbar-avatar-mini">' + getPlayerAvatarHtml({ photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl), character: curChar, extraClass: 'mini-avatar' }) + '</span><span class="fvh-topbar-name-lvl"><span class="fvh-profile-name">' + escapeHtml(shortName) + '</span><span class="fvh-topbar-xp-mini"><i class="fvh-topbar-xp-fill" style="width:' + lvlInfo.pct + '%;"></i></span></span><span class="fvh-profile-lvl">Lv.' + playerLevel + '</span></button>' +
       '</div>';
     screen.appendChild(topbar);
 
@@ -9388,11 +9746,12 @@
     var activeKitId = resolveEquippedItemId(eq, 'skins', curChar);
     var equippedJersey = getItemLabelById(activeKitId, isFooty ? 'Классика #10' : 'Классика #23');
 
-    var up = d.upgrades || { power: 1, stamina: 1, keeper: 1 };
+    var up = d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 };
     var pLvl = Math.max(1, Math.min(10, up.power || 1));
     var sLvl = Math.max(1, Math.min(10, up.stamina || 1));
     var kLvl = Math.max(1, Math.min(10, up.keeper || 1));
-    var avgLvl = (pLvl + sLvl + kLvl) / 3;
+    var spLvl = Math.max(1, Math.min(10, up.speed || 1));
+    var avgLvl = (pLvl + sLvl + kLvl + spLvl) / 4;
     var ovr = Math.round(70 + ((avgLvl - 1) / 9) * 29);
 
     var charPortraitHtml = getCharacterDisplayHtml(curChar, null, { showJerseyTag: false });
@@ -9423,12 +9782,34 @@
       '<div class="solo-avatar-box" style="width:100%;height:clamp(225px, 32vh, 285px);display:flex;align-items:center;justify-content:center;position:relative;margin:2px 0;">' +
       charPortraitHtml +
       '</div>' +
-      '<div class="fvh-equipped-preview-bar" style="width:100%;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:7px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cbd5e1;box-sizing:border-box;">' +
-      '  <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
-      '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg('jersey', 14) + '</span> <strong style="color:#fff;">' + escapeHtml(equippedJersey) + '</strong>' +
+      '<div class="fvh-equipped-preview-bar">' +
+      '  <div class="fvh-equipped-kit-info">' +
+      '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg('jersey', 14) + '</span>' +
+      '    <strong style="color:#fff;">' + escapeHtml(equippedJersey) + '</strong>' +
+      '    <span class="fvh-ovr-mini-pill">OVR ' + ovr + '</span>' +
       '  </div>' +
-      '  <span style="font-size:11px;font-weight:700;color:' + (isFooty ? '#38bdf8' : '#fb923c') + ';white-space:nowrap;">' + (isFooty ? 'FOOTY #10' : 'HOOPS #23') + '</span>' +
+      '  <div class="fvh-hero-quick-actions">' +
+      '    <button type="button" class="fvh-hero-chip-btn fvh-hero-skills-btn">⚡ Lv.' + playerLevel + '</button>' +
+      '    <button type="button" class="fvh-hero-chip-btn primary fvh-hero-locker-btn">👕 ' + (lang === 'ru' ? 'Форма' : 'Gear') + '</button>' +
+      '  </div>' +
       '</div>';
+
+    var heroSkillsBtn = heroCard.querySelector('.fvh-hero-skills-btn');
+    if (heroSkillsBtn) {
+      heroSkillsBtn.onclick = function (e) {
+        e.stopPropagation();
+        app.audio.play('click');
+        app.go('upgrades');
+      };
+    }
+    var heroLockerBtn = heroCard.querySelector('.fvh-hero-locker-btn');
+    if (heroLockerBtn) {
+      heroLockerBtn.onclick = function (e) {
+        e.stopPropagation();
+        app.audio.play('click');
+        app.openCharacterLocker(curChar);
+      };
+    }
 
     heroCard.querySelectorAll('.fvh-rival-side').forEach(function (sideEl) {
       sideEl.onclick = function (e) {
@@ -9811,6 +10192,10 @@
           if (mOutcome === 'win') {
             d.stats.winsByDiff[curDiff] = (d.stats.winsByDiff[curDiff] || 0) + 1;
           }
+          var localLvl = getLevelInfo(d.xp || 0).level;
+          d.level = Math.max(Number(d.level || 1), localLvl);
+          if (!d.profile) d.profile = {};
+          d.profile.level = d.level;
         });
 
         // Trigger referral qualification if this athlete was invited
@@ -9829,15 +10214,14 @@
               mode: sum.mode,
               outcome: mOutcome,
               difficulty: (app.lastCfg && app.lastCfg.difficulty) || 'normal',
-              goals: (sum.stats && sum.stats.humanGoals) || 0,
+              goals: (sum.mode === 'footy' && sum.stats && sum.stats.humanGoals) || 0,
+              baskets: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
+              points: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
               tackles: (sum.stats && sum.stats.humanTackles) || 0
             }
           }).then(function (res) {
             if (res && res.ok) {
-              app.store.update(function (d) {
-                d.coins = res.coins;
-                d.xp = res.xp;
-              });
+              applyServerProgressionSync(app, res);
             }
           });
         } else {
@@ -9869,15 +10253,14 @@
                   mode: sum.mode,
                   outcome: mOutcome,
                   difficulty: 'normal',
-                  goals: (sum.stats && sum.stats.humanGoals) || 0,
+                  goals: (sum.mode === 'footy' && sum.stats && sum.stats.humanGoals) || 0,
+                  baskets: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
+                  points: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
                   tackles: (sum.stats && sum.stats.humanTackles) || 0
                 }
               }).then(function (rewRes) {
                 if (rewRes && rewRes.ok) {
-                  app.store.update(function (d) {
-                    d.coins = rewRes.coins;
-                    d.xp = rewRes.xp;
-                  });
+                  applyServerProgressionSync(app, rewRes);
                 }
               });
             }
@@ -10453,7 +10836,7 @@
     }
   });
 
-  // Legacy stubs for backwards compatibility with earlier test suites
+  // Quest tab render helpers preserved cleanly alongside buildQuestsPage
   function renderGameplayQuests() { return null; }
   function renderSocialQuests() { return null; }
   function renderReferralHub() { return null; }

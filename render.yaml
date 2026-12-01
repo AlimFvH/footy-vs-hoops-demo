@@ -8,5 +8,7 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: SEASON_STATE
+        value: active
       - key: DATABASE_URL
         sync: false

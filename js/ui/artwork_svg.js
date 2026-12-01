@@ -404,8 +404,8 @@
     var fallbackImgUrl = 'store/items/kit3d_' + skinId + '.png?v=6.0.0-release';
 
     return '<div class="fvh-hero-portrait-wrap fvh-3d-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;width:100%;height:100%;min-height:0;justify-content:center;overflow:hidden;border-radius:18px;background:transparent;">' +
-      '<div class="fvh-hero-3d-stage fvh-wardrobe-3d-host" data-hero="' + charId + '" data-kit="' + skinId + '" style="position:relative;width:100%;height:100%;min-height:0;flex:1 1 auto;display:flex;align-items:center;justify-content:center;background:transparent;cursor:grab;overflow:hidden;">' +
-        '<img class="fvh-hero-real-img" data-hero="' + charId + '" data-skin="' + skinId + '" src="' + fallbackImgUrl + '" onerror="this.onerror=null;this.src=\'' + genericFallback + '\';" alt="' + heroTitle + '" style="position:relative;height:100%;width:auto;max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 12px 28px rgba(0,0,0,0.55));pointer-events:none;z-index:1;transition:opacity 0.16s ease;" />' +
+      '<div class="fvh-hero-3d-stage fvh-wardrobe-3d-host" data-hero="' + charId + '" data-kit="' + skinId + '" style="position:relative;width:100%;height:100%;min-height:0;flex:1 1 auto;background:transparent;cursor:grab;overflow:hidden;">' +
+        '<img class="fvh-hero-real-img" data-hero="' + charId + '" data-skin="' + skinId + '" src="' + fallbackImgUrl + '" onerror="this.onerror=null;this.src=\'' + genericFallback + '\';" alt="' + heroTitle + '" style="position:absolute;inset:0;margin:auto;height:96%;width:auto;max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 12px 28px rgba(0,0,0,0.55));pointer-events:none;z-index:1;transition:opacity 0.16s ease;" />' +
       '</div>' +
       tagHtml +
     '</div>';

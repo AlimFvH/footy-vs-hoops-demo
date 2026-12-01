@@ -230,7 +230,7 @@
     if (typeof CharactersGLB !== "undefined" && !CharactersGLB.enabled) return;
     const loader = getLoader();
     if (!loader || !loader.loadGLB) return;
-    const urls = ['/assets/characters/footy10.glb?v=14.0.0-release', '/assets/characters/hoops23.glb?v=14.0.0-release', '/assets/characters/keeper1.glb?v=14.0.0-release'];
+    const urls = ['/assets/characters/footy10.glb?v=15.0.0-stage3', '/assets/characters/hoops23.glb?v=15.0.0-stage3', '/assets/characters/keeper1.glb?v=15.0.0-stage3'];
     urls.forEach(url => {
       if (!modelCache.has(url)) {
         modelCache.set(url, loader.loadGLB(url).catch(e => {
@@ -2227,7 +2227,7 @@
         } else {
           // 3D GLB Mode (Scaled to prominent, heroic, easily readable stature on mobile screens)
           if (isKeeper) {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=14.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=15.0.0-stage3', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2236,7 +2236,7 @@
             });
             list.push(inst);
           } else if (charSport === 'footy') {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=14.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=15.0.0-stage3', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2245,7 +2245,7 @@
             });
             list.push(inst);
           } else {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=14.0.0-release', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=15.0.0-stage3', {
               scale: 2.22,
               skin: c.skin,
               isFooty: false,
@@ -2488,6 +2488,15 @@
 
     mountWardrobePreview(containerEl, charId, kitId, opts) {
       if (typeof document === 'undefined' || !containerEl) return false;
+      const safeChar = charId || 'footy';
+      const safeKit = kitId || (safeChar === 'hoops' ? 'hoops_classic' : 'footy_classic');
+      window.__fvhPendingHeroMount = { el: containerEl, charId: safeChar, kitId: safeKit };
+      containerEl.dataset.char = safeChar;
+      containerEl.dataset.kit = safeKit;
+      if (window.ThreeHeroStage && typeof window.ThreeHeroStage.mount === 'function') {
+        const mounted = window.ThreeHeroStage.mount(containerEl, safeChar, safeKit);
+        if (mounted) return true;
+      }
       const preview = ensureWardrobeStage();
       if (!preview || !preview.gl) return false;
 
@@ -2529,17 +2538,30 @@
       return true;
     },
 
+    getKitAtlasUrl(charId, kitId) {
+      if (charId === 'keeper') return 'assets/kits/keeper_kit_0_volt.png';
+      if (kitId && KIT_ATLAS_MAP[kitId]) return KIT_ATLAS_MAP[kitId];
+      return charId === 'hoops' ? 'assets/kits/hoops_kit_classic.png' : 'assets/kits/footy_kit_classic.png';
+    },
+
     preloadKitAtlas(kitId) {
       if (kitId && KIT_ATLAS_MAP[kitId]) preloadImage(KIT_ATLAS_MAP[kitId]);
     },
 
     setWardrobePreviewKit(charId, kitId) {
+      if (window.ThreeHeroStage && typeof window.ThreeHeroStage.setKit === 'function') {
+        window.ThreeHeroStage.setKit(charId, kitId);
+        return true;
+      }
       if (!wardrobeStageState) return false;
       wardrobeStageState.setSubject(charId, kitId);
       return true;
     },
 
     playWardrobePreviewAnim(animName) {
+      if (window.ThreeHeroStage && typeof window.ThreeHeroStage.playAnim === 'function') {
+        if (window.ThreeHeroStage.playAnim(animName)) return true;
+      }
       if (!wardrobeStageState || !wardrobeStageState.model) return false;
       const isOneShot = /Kick|Shot|Dunk|Slide|Dive|Steal/i.test(animName || '');
       const st = wardrobeStageState;
@@ -2553,6 +2575,9 @@
     },
 
     unmountWardrobePreview() {
+      if (window.ThreeHeroStage && typeof window.ThreeHeroStage.unmount === 'function') {
+        window.ThreeHeroStage.unmount();
+      }
       if (wardrobeStageState) {
         wardrobeStageState.stop();
         if (wardrobeStageState.canvas && wardrobeStageState.canvas.parentElement) {
@@ -2580,7 +2605,7 @@
       st.setSubject(charId || 'footy', kitId || 'footy_classic', Object.assign({ autoRotate: false, hideShadow: o.hideShadow !== false }, o));
       // Ensure GLB model & kit atlas image finishes uploading
       const loader = getLoader();
-      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=14.0.0-release' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=14.0.0-release' : '/assets/characters/footy10.glb?v=14.0.0-release');
+      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=15.0.0-stage3' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=15.0.0-stage3' : '/assets/characters/footy10.glb?v=15.0.0-stage3');
       if (loader && loader.loadGLB) {
         const master = await loader.loadGLB(url);
         const m = (master && master.clone) ? master.clone() : master;
@@ -2741,7 +2766,7 @@
 
         const isFooty = nextChar === 'footy';
         const isKeeper = nextChar === 'keeper';
-        const url = isKeeper ? '/assets/characters/keeper1.glb?v=14.0.0-release' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=14.0.0-release' : '/assets/characters/footy10.glb?v=14.0.0-release');
+        const url = isKeeper ? '/assets/characters/keeper1.glb?v=15.0.0-stage3' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=15.0.0-stage3' : '/assets/characters/footy10.glb?v=15.0.0-stage3');
 
         // Apply texture immediately if mapped
         const fakeSkin = { id: nextKit };

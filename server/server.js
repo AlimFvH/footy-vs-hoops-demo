@@ -54,7 +54,7 @@ const TON_RECIPIENT_ADDRESS = process.env.TON_RECIPIENT_ADDRESS || 'EQBvW8Z5huBk
 const ONLINE_MODE_ENABLED = process.env.ONLINE_MODE_ENABLED === 'true';
 
 const SEASON_CONFIG = {
-  state: process.env.SEASON_STATE || 'prelaunch', // 'prelaunch' | 'active' | 'ended'
+  state: process.env.SEASON_STATE || 'active', // 'prelaunch' | 'active' | 'ended'
   seasonNumber: 1,
   seasonLengthDays: 15,
   startTime: process.env.SEASON_START_TIME ? Number(process.env.SEASON_START_TIME) : null,
@@ -603,10 +603,25 @@ const QUEST_REWARDS = {
   'prime_daily': { coins: 150, xp: 50 },
   'd_play3': { coins: 50, xp: 30 },
   'd_score5': { coins: 80, xp: 40 },
-  'd_win1': { coins: 100, xp: 50 },
+  'd_win1': { coins: 60, xp: 35 },
+  'd_matches3': { coins: 75, xp: 35 },
+  'd_goals3': { coins: 80, xp: 40 },
+  'd_points12': { coins: 80, xp: 40 },
+  'd_tackles5': { coins: 70, xp: 35 },
+  'd_footy2': { coins: 65, xp: 30 },
+  'd_hoops2': { coins: 65, xp: 30 },
+  'd_three1': { coins: 75, xp: 35 },
   'w_win10': { coins: 300, xp: 150 },
   'w_score20': { coins: 250, xp: 120 },
   'w_matches15': { coins: 200, xp: 100 },
+  'w_matches12': { coins: 300, xp: 120 },
+  'w_wins6': { coins: 350, xp: 140 },
+  'w_goals15': { coins: 320, xp: 120 },
+  'w_points60': { coins: 320, xp: 120 },
+  'w_tackles25': { coins: 300, xp: 110 },
+  'w_threes8': { coins: 330, xp: 120 },
+  'w_dunks4': { coins: 300, xp: 110 },
+  'w_hard1': { coins: 400, xp: 150 },
   'a_first_win': { coins: 100, xp: 50 },
   // Approved Stage 1 Social Tasks: 50 FvH Coin each
   'q_sub_tg': { coins: 50, xp: 50 },
@@ -628,12 +643,27 @@ function currentLevelForXp(totalXp) {
   let level = 1;
   let rest = Math.max(0, totalXp || 0);
   let need = 100;
-  while (rest >= need && level < 50) {
+  while (rest >= need && level < 30) {
     rest -= need;
     level++;
     need = Math.round(100 + (level - 1) * 40);
   }
   return Math.min(30, level);
+}
+
+function getLevelProgress(totalXp) {
+  let level = 1;
+  let rest = Math.max(0, Math.floor(totalXp || 0));
+  let need = 100;
+  while (rest >= need && level < 30) {
+    rest -= need;
+    level++;
+    need = Math.round(100 + (level - 1) * 40);
+  }
+  const capped = Math.min(30, level);
+  const into = capped >= 30 ? need : rest;
+  const pct = capped >= 30 ? 100 : Math.min(100, Math.round((rest / Math.max(1, need)) * 100));
+  return { level: capped, into, need, pct, totalXp: Math.max(0, Math.floor(totalXp || 0)) };
 }
 
 // Authoritative Skill Upgrades Configuration (Exponential scaling requiring dedication)
@@ -646,6 +676,12 @@ const UPGRADE_CONFIG = {
   },
   stamina: {
     name: 'Stamina',
+    maxLevel: 10,
+    costs: [0, 500, 1200, 2500, 4500, 7500, 12000, 18000, 26000, 40000],
+    reqLevels: [0, 1, 2, 4, 6, 9, 12, 15, 19, 23]
+  },
+  speed: {
+    name: 'Sprint Speed',
     maxLevel: 10,
     costs: [0, 500, 1200, 2500, 4500, 7500, 12000, 18000, 26000, 40000],
     reqLevels: [0, 1, 2, 4, 6, 9, 12, 15, 19, 23]
@@ -668,6 +704,7 @@ function createDefaultPlayer(playerId) {
     coins: 350,
     stars: 1500,
     xp: 0,
+    level: 1,
     transactions: [],
     unseenItems: [],
     initialSyncDone: false,
@@ -722,7 +759,9 @@ function getPlayer(playerId) {
     state.players[id] = createDefaultPlayer(id);
     persistState();
   }
-  return state.players[id];
+  const p = state.players[id];
+  p.level = currentLevelForXp(p.xp || 0);
+  return p;
 }
 
 function addLedgerEntry(playerId, type, deltaCoins, deltaXp, balanceAfter, reason, itemId = null, meta = null) {
@@ -3113,7 +3152,7 @@ const server = http.createServer((req, res) => {
         const pStats = p.stats || {};
         const hasName = Boolean(p.playerName || p.telegramUser);
         const hasStats = Boolean((pStats.wins || 0) > 0 || (pStats.played || 0) > 0 || (pStats.goals || 0) > 0 || (pStats.baskets || 0) > 0 || (p.xp || 0) > 0);
-        if (!hasName && !hasStats) continue;
+        if ((!hasName || !p.teamChosen) && !hasStats) continue;
 
         const curChar = (p.selectedCharacter || p.selectedTeam)
           ? (p.selectedCharacter || p.selectedTeam)
@@ -3121,7 +3160,8 @@ const server = http.createServer((req, res) => {
         const displayName = p.playerName || (p.telegramUser && (p.telegramUser.first_name || p.telegramUser.username)) || ('Athlete ' + pid.slice(4, 8).toUpperCase());
         const totalWins = pStats.wins || 0;
         const totalLosses = pStats.losses !== undefined ? pStats.losses : Math.max(0, Math.floor(totalWins * 0.2));
-        const totalMatches = totalWins + totalLosses;
+        const totalPlayed = Math.max(Number(pStats.played || pStats.matches || 0), totalWins + totalLosses);
+        const totalMatches = totalPlayed;
         const winRate = totalMatches > 0 ? Math.round((totalWins / totalMatches) * 100) : 0;
 
         athletes.push({
@@ -3129,6 +3169,8 @@ const server = http.createServer((req, res) => {
           name: displayName,
           char: curChar,
           club: curChar === 'hoops' ? 'Hoops Squad' : 'Footy United',
+          level: currentLevelForXp(p.xp || 0),
+          matches: totalMatches,
           wins: totalWins,
           losses: totalLosses,
           winRate: winRate,
@@ -3233,9 +3275,13 @@ const server = http.createServer((req, res) => {
           id: qPlayerId,
           name: cur.name,
           char: cur.char,
+          level: cur.level || currentLevelForXp(cur.xp || 0),
+          xp: cur.xp || 0,
+          xpProgress: getLevelProgress(cur.xp || 0),
           rank: cur.rank,
           score: cur.score,
           tier: cur.tier,
+          matches: cur.matches || ((cur.wins || 0) + (cur.losses || 0)),
           wins: cur.wins || 0,
           losses: cur.losses || 0,
           winRate: cur.winRate || 0,
@@ -3247,14 +3293,18 @@ const server = http.createServer((req, res) => {
         const pStats = p.stats || {};
         const tw = pStats.wins || 0;
         const tl = pStats.losses !== undefined ? pStats.losses : Math.max(0, Math.floor(tw * 0.2));
-        const tm = tw + tl;
+        const tm = Math.max(Number(pStats.played || 0), tw + tl);
         playerRankInfo = {
           id: qPlayerId,
           name: p.playerName || 'Athlete (You)',
           char: p.selectedCharacter || 'footy',
+          level: currentLevelForXp(p.xp || 0),
+          xp: p.xp || 0,
+          xpProgress: getLevelProgress(p.xp || 0),
           rank: lbSnap.ranked.length + 1,
           score: 0,
           tier: { id: 'bronze', name: 'Bronze', badge: '🥉 BRONZE', color: '#cd7f32' },
+          matches: tm,
           wins: tw,
           losses: tl,
           winRate: tm > 0 ? Math.round((tw / tm) * 100) : 0,
@@ -3374,6 +3424,7 @@ const server = http.createServer((req, res) => {
           }
           player.coins += 50;
           player.xp += 50;
+          player.level = currentLevelForXp(player.xp);
           player.claimedQuests.push(questId);
           player.updatedAt = Date.now();
           addLedgerEntry(player.playerId, 'reward', 50, 50, player.coins, 'Quest reward: ' + questId, questId);
@@ -3391,7 +3442,9 @@ const server = http.createServer((req, res) => {
           questId: questId,
           claimed: claimed,
           coins: coins,
-          xp: xp
+          xp: xp,
+          level: xp !== undefined ? currentLevelForXp(xp) : undefined,
+          xpProgress: xp !== undefined ? getLevelProgress(xp) : undefined
         });
       }
 
@@ -3450,15 +3503,19 @@ const server = http.createServer((req, res) => {
 
       const coinsAward = 50;
       const xpAward = 50;
+      const prevLevel = currentLevelForXp(player.xp);
       player.coins += coinsAward;
       player.xp += xpAward;
+      player.level = currentLevelForXp(player.xp);
+      const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
+      if (levelBonusCoins > 0) player.coins += levelBonusCoins;
       player.claimedQuests.push(questId);
       player.updatedAt = Date.now();
 
       const ledger = addLedgerEntry(
         player.playerId,
         'reward',
-        coinsAward,
+        coinsAward + levelBonusCoins,
         xpAward,
         player.coins,
         'Social quest reward: ' + questId,
@@ -3474,7 +3531,11 @@ const server = http.createServer((req, res) => {
         coinsEarned: coinsAward,
         xpEarned: xpAward,
         coins: player.coins,
-        xp: player.xp
+        xp: player.xp,
+        level: player.level,
+        xpProgress: getLevelProgress(player.xp),
+        leveledUp: player.level > prevLevel,
+        levelBonusCoins
       });
     });
   }
@@ -3491,6 +3552,8 @@ const server = http.createServer((req, res) => {
       coins: player.coins,
       stars: player.stars !== undefined ? player.stars : 1500,
       xp: player.xp,
+      level: currentLevelForXp(player.xp),
+      xpProgress: getLevelProgress(player.xp),
       owned: player.owned,
       equipped: player.equipped,
       unseenItems: player.unseenItems || [],
@@ -3661,9 +3724,25 @@ const server = http.createServer((req, res) => {
       }
       if (data.stats && typeof data.stats === 'object') {
         if (!player.stats) player.stats = {};
+        player.stats.played = Math.max(player.stats.played || 0, Number(data.stats.played || data.stats.matches) || 0);
         player.stats.wins = Math.max(player.stats.wins || 0, Number(data.stats.wins) || 0);
+        player.stats.losses = Math.max(player.stats.losses || 0, Number(data.stats.losses) || 0);
+        player.stats.draws = Math.max(player.stats.draws || 0, Number(data.stats.draws) || 0);
         player.stats.goals = Math.max(player.stats.goals || 0, Number(data.stats.goals) || 0);
-        player.stats.baskets = Math.max(player.stats.baskets || 0, Number(data.stats.baskets) || 0);
+        player.stats.baskets = Math.max(player.stats.baskets || 0, Number(data.stats.baskets || data.stats.points) || 0);
+        player.stats.tackles = Math.max(player.stats.tackles || 0, Number(data.stats.tackles) || 0);
+        player.stats.threes = Math.max(player.stats.threes || 0, Number(data.stats.threes) || 0);
+        player.stats.dunks = Math.max(player.stats.dunks || 0, Number(data.stats.dunks) || 0);
+        if (data.stats.playedByMode && typeof data.stats.playedByMode === 'object') {
+          if (!player.stats.playedByMode) player.stats.playedByMode = { footy: 0, hoops: 0 };
+          player.stats.playedByMode.footy = Math.max(player.stats.playedByMode.footy || 0, Number(data.stats.playedByMode.footy) || 0);
+          player.stats.playedByMode.hoops = Math.max(player.stats.playedByMode.hoops || 0, Number(data.stats.playedByMode.hoops) || 0);
+        }
+        if (data.stats.winsByMode && typeof data.stats.winsByMode === 'object') {
+          if (!player.stats.winsByMode) player.stats.winsByMode = { footy: 0, hoops: 0 };
+          player.stats.winsByMode.footy = Math.max(player.stats.winsByMode.footy || 0, Number(data.stats.winsByMode.footy) || 0);
+          player.stats.winsByMode.hoops = Math.max(player.stats.winsByMode.hoops || 0, Number(data.stats.winsByMode.hoops) || 0);
+        }
         if (data.stats.winsByDiff && typeof data.stats.winsByDiff === 'object') {
           if (!player.stats.winsByDiff) player.stats.winsByDiff = { easy: 0, normal: 0, hard: 0 };
           player.stats.winsByDiff.easy = Math.max(player.stats.winsByDiff.easy || 0, Number(data.stats.winsByDiff.easy) || 0);
@@ -3687,12 +3766,14 @@ const server = http.createServer((req, res) => {
           player.photoUrl = (data.telegramUser.photo_url || data.telegramUser.photoUrl).trim().slice(0, 500);
         }
       }
-      if (!player.upgrades) player.upgrades = { power: 1, stamina: 1, keeper: 1 };
+      if (!player.upgrades) player.upgrades = { power: 1, stamina: 1, speed: 1, keeper: 1 };
       if (data.upgrades && typeof data.upgrades === 'object') {
         player.upgrades.power = Math.max(player.upgrades.power || 1, Number(data.upgrades.power) || 1);
         player.upgrades.stamina = Math.max(player.upgrades.stamina || 1, Number(data.upgrades.stamina) || 1);
+        player.upgrades.speed = Math.max(player.upgrades.speed || player.upgrades.stamina || 1, Number(data.upgrades.speed) || 1);
         player.upgrades.keeper = Math.max(player.upgrades.keeper || 1, Number(data.upgrades.keeper) || 1);
       }
+      player.level = currentLevelForXp(player.xp);
       player.updatedAt = Date.now();
       persistState();
 
@@ -3704,7 +3785,10 @@ const server = http.createServer((req, res) => {
         teamChosen: Boolean(player.teamChosen),
         coins: player.coins,
         xp: player.xp,
+        level: player.level,
+        xpProgress: getLevelProgress(player.xp),
         upgrades: player.upgrades,
+        stats: player.stats || {},
         owned: player.owned,
         equipped: player.equipped,
         unseenItems: player.unseenItems || [],
@@ -3970,13 +4054,26 @@ const server = http.createServer((req, res) => {
           xpEarned = Math.max(xpEarned, 60);
         }
 
+        const prevLevel = currentLevelForXp(player.xp);
         player.coins += coinsEarned;
         player.xp += xpEarned;
+        player.level = currentLevelForXp(player.xp);
+        const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
+        if (levelBonusCoins > 0) player.coins += levelBonusCoins;
         if (!player.stats) player.stats = {};
         if (!player.stats.winsByDiff) player.stats.winsByDiff = { easy: 0, normal: 0, hard: 0 };
+        if (!player.stats.playedByMode) player.stats.playedByMode = { footy: 0, hoops: 0 };
+        if (!player.stats.winsByMode) player.stats.winsByMode = { footy: 0, hoops: 0 };
+        player.stats.played = (player.stats.played || 0) + 1;
+        if (meta.mode === 'footy' || meta.mode === 'hoops') {
+          player.stats.playedByMode[meta.mode] = (player.stats.playedByMode[meta.mode] || 0) + 1;
+        }
         if (outcome === 'win') {
           player.stats.winsByDiff[diff] = (player.stats.winsByDiff[diff] || 0) + 1;
           player.stats.wins = (player.stats.wins || 0) + 1;
+          if (meta.mode === 'footy' || meta.mode === 'hoops') {
+            player.stats.winsByMode[meta.mode] = (player.stats.winsByMode[meta.mode] || 0) + 1;
+          }
         } else if (outcome === 'draw') {
           player.stats.draws = (player.stats.draws || 0) + 1;
         } else {
@@ -3984,18 +4081,22 @@ const server = http.createServer((req, res) => {
         }
         if (meta.mode === 'footy') player.stats.goals = (player.stats.goals || 0) + goals;
         else if (meta.mode === 'hoops') player.stats.baskets = (player.stats.baskets || 0) + goals;
+        player.stats.tackles = (player.stats.tackles || 0) + tackles;
+        if (!player.selectedCharacter && (meta.mode === 'footy' || meta.mode === 'hoops')) {
+          player.selectedCharacter = meta.mode;
+        }
         player.rewardedMatches.push(matchId);
         player.updatedAt = Date.now();
 
         const ledger = addLedgerEntry(
           player.playerId,
           'reward',
-          coinsEarned,
+          coinsEarned + levelBonusCoins,
           xpEarned,
           player.coins,
           'Match reward: ' + (meta.mode || 'match') + ' (' + outcome + ')',
           matchId,
-          { outcome, goals, tackles }
+          { outcome, goals, tackles, level: player.level, levelBonusCoins }
         );
 
         // Referral commission on eligible match coin earnings (never Stars/cash)
@@ -4040,9 +4141,14 @@ const server = http.createServer((req, res) => {
           txId: ledger.txId,
           coins: player.coins,
           xp: player.xp,
+          level: player.level,
+          xpProgress: getLevelProgress(player.xp),
+          leveledUp: player.level > prevLevel,
+          levelBonusCoins,
           coinsEarned,
           xpEarned,
           outcome,
+          stats: player.stats,
           referralCommissionAwarded
         };
 
@@ -4119,7 +4225,8 @@ const server = http.createServer((req, res) => {
             });
           }
         }
-        const qDef = QUEST_REWARDS[questId];
+        const baseQuestId = questId.split('@')[0];
+        const qDef = QUEST_REWARDS[questId] || QUEST_REWARDS[baseQuestId];
         if (!qDef) {
           return sendJson(res, 404, { ok: false, error: 'quest_not_found' });
         }
@@ -4128,15 +4235,19 @@ const server = http.createServer((req, res) => {
           return sendJson(res, 400, { ok: false, error: 'quest_already_claimed', message: 'Quest already claimed' });
         }
 
+        const prevLevel = currentLevelForXp(player.xp);
         player.coins += qDef.coins;
         player.xp += qDef.xp;
+        player.level = currentLevelForXp(player.xp);
+        const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
+        if (levelBonusCoins > 0) player.coins += levelBonusCoins;
         player.claimedQuests.push(questId);
         player.updatedAt = Date.now();
 
         const ledger = addLedgerEntry(
           player.playerId,
           'reward',
-          qDef.coins,
+          qDef.coins + levelBonusCoins,
           qDef.xp,
           player.coins,
           'Quest reward: ' + questId,
@@ -4149,6 +4260,10 @@ const server = http.createServer((req, res) => {
           txId: ledger.txId,
           coins: player.coins,
           xp: player.xp,
+          level: player.level,
+          xpProgress: getLevelProgress(player.xp),
+          leveledUp: player.level > prevLevel,
+          levelBonusCoins,
           coinsEarned: qDef.coins,
           xpEarned: qDef.xp,
           questId
@@ -4310,13 +4425,13 @@ const server = http.createServer((req, res) => {
       if (err) return sendJson(res, 400, { error: 'Invalid JSON' });
       const playerId = String(data.playerId || '').trim();
       let skill = String(data.skill || '').trim(); // 'power' | 'stamina' | 'keeper' | 'speed'
-      if (skill === 'speed') skill = 'stamina';
       if (!playerId || !skill || !UPGRADE_CONFIG[skill]) {
         return sendJson(res, 400, { ok: false, error: 'invalid_skill' });
       }
       const player = getPlayer(playerId);
       if (!player) return sendJson(res, 404, { ok: false, error: 'player_not_found' });
-      if (!player.upgrades) player.upgrades = { power: 1, stamina: 1, keeper: 1 };
+      if (!player.upgrades) player.upgrades = { power: 1, stamina: 1, speed: 1, keeper: 1 };
+      if (skill === 'speed' && player.upgrades.speed === undefined) player.upgrades.speed = player.upgrades.stamina || 1;
       const curLvl = player.upgrades[skill] || 1;
       const cfg = UPGRADE_CONFIG[skill];
       if (curLvl >= cfg.maxLevel) {

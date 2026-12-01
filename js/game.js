@@ -2672,7 +2672,10 @@ define("sim/base", ["require", "exports", "sim/types", "sim/math"], function (re
                         const curSp = Math.hypot(a.vx, a.vz);
                         if (Math.abs(d) > 0.96 && curSp > 3.6 && (a.cutCooldown || 0) <= 0 && (a.human || (this.ball && (this.ball.owner === a || Math.hypot(a.x - this.ball.x, a.z - this.ball.z) < 6.5)))) {
                             a.cutCooldown = 0.34;
-                            this.emit({ type: 'cut', id: a.id, speed: curSp, x: a.x, z: a.z });
+                            a.dribbleSide = -(a.dribbleSide || 1);
+                            a.vx += dx * 1.15;
+                            a.vz += dz * 1.15;
+                            this.emit({ type: 'cut', id: a.id, speed: curSp, x: a.x, z: a.z, side: a.dribbleSide });
                         }
                         const turnDecel = Math.max(0.45, Math.cos(d * 0.5));
                         a.vx *= Math.pow(turnDecel, 14 * h);
@@ -3252,8 +3255,11 @@ define("sim/basketball", ["require", "exports", "sim/base", "sim/math"], functio
             return this.hoops[team === 0 ? 1 : 0];
         }
         shotQuality(charge, shooter, dist) {
-            let q = 1 - (0, math_js_4.clamp)(Math.abs(charge - 0.8) / 0.5, 0, 1);
+            let q = 1 - (0, math_js_4.clamp)(Math.abs(charge - 0.78) / 0.5, 0, 1);
             q = Math.pow(q, 0.8);
+            if (charge >= 0.68 && charge <= 0.88) {
+                q = Math.min(1, q + 0.16);
+            }
             const opp = this.nearestOpponent(shooter, 3);
             if (opp)
                 q -= (1 - opp.d / 3) * 0.3;
@@ -3339,7 +3345,9 @@ define("sim/basketball", ["require", "exports", "sim/base", "sim/math"], functio
             this.stats.shots[a.team]++;
             if (a === this.human)
                 this.stats.humanShots++;
-            this.emit({ type: 'shot', id: a.id, team: a.team, points: this.shot.points, x: a.x, z: a.z });
+            const grade = this.lastTimingGrade || 'good';
+            this.lastTimingGrade = '';
+            this.emit({ type: 'shot', id: a.id, team: a.team, points: this.shot.points, timingGrade: grade, x: a.x, z: a.z });
             this.dribbleSign = 1;
         }
         humanShootRelease(a, charge) {
@@ -3412,6 +3420,7 @@ define("sim/basketball", ["require", "exports", "sim/base", "sim/math"], functio
 
             const errX = finalAimX - 0;
             const errZ = finalAimZ - hoop.z;
+            this.lastTimingGrade = (charge >= 0.68 && charge <= 0.88) ? 'green' : (charge > 0.45 ? 'good' : 'early');
             this.launchShot(a, errX, errZ, false);
         }
         humanPass(a) {
@@ -4399,6 +4408,8 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
                 // Aerodynamic Magnus curl spin driven by cross-movement at strike release
                 const latCross = (a.mx || 0) * (-dz) + (a.mz || 0) * dx;
                 this.ball.curveSpin = (0, math_js_5.clamp)(latCross * 3.3 * power, -3.2, 3.2);
+                const tGrade = (power >= 0.66 && power <= 0.90) ? 'green' : 'good';
+                this.emit({ type: 'shotTiming', id: a.id, timingGrade: tGrade, power });
             }
         }
         humanPass(a) {
@@ -8822,7 +8833,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CameraRig = exports.CLOSE_UP = void 0;
     const NDC_LIMIT = 0.9;
-    exports.CLOSE_UP = { footy: 0.80, hoops: 0.74 };
+    exports.CLOSE_UP = { footy: 0.58, hoops: 0.56 };
     class CameraRig {
         constructor(mode, aspect, halfW, halfL) {
             this.mode = mode;
@@ -8830,7 +8841,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.cam = new scene_js_2.Camera();
             this.fx = 0;
             this.fz = 0;
-            this.dist = 24;
+            this.dist = 18;
             this.shakeAmt = 0;
             this.shakeT = 0;
             this.punchX = 0;
@@ -8839,10 +8850,10 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.punchFov = 0;
             this.snap = true;
             this.zoom = 1;
-            this.baseFov = mode === 'footy' ? 41 : 36;
+            this.baseFov = mode === 'footy' ? 40 : 35;
             this.cam.fov = this.baseFov;
-            this.elev = ((mode === 'footy' ? 35 : 33) * Math.PI) / 180;
-            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 12.2 : 10.8) : (aspect < 0.9 ? 9.6 : 7.8);
+            this.elev = ((mode === 'footy' ? 24.5 : 23.0) * Math.PI) / 180;
+            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 9.6 : 8.4) : (aspect < 0.9 ? 7.4 : 6.2);
             this.maxHalfX = halfW + (mode === 'footy' ? 2.5 : 1.2);
             this.limitX = halfW;
             this.limitZ = halfL;
@@ -8853,7 +8864,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
         setAspect(aspect) {
             this.aspect = aspect;
             this.cam.aspect = aspect;
-            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 12.2 : 10.8) : (aspect < 0.9 ? 9.6 : 7.8);
+            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 9.6 : 8.4) : (aspect < 0.9 ? 7.4 : 6.2);
             this.snap = true;
         }
         shake(amount) {
@@ -8931,7 +8942,11 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             const k = this.snap ? 1 : 1 - Math.exp(-dt * 7);
             this.fx += (tx - this.fx) * k;
             this.fz += (tz - this.fz) * k;
-            const wantD = this.fitDistance(this.fx, this.fz, forceFull ? Math.min(this.maxHalfX, this.limitX + 2) : hx, forceFull ? this.limitZ + 2 : hz);
+            const bSp = Math.hypot((ball && ball.vx) || 0, (ball && ball.vz) || 0);
+            const sep = Math.hypot(((ball && ball.x) || 0) - ((human && human.x) || 0), ((ball && ball.z) || 0) - ((human && human.z) || 0));
+            const dynPull = (human && human.shootCharging) ? 0.14 : (bSp > 12 || sep > 7 ? Math.min(0.24, Math.max(0, (bSp - 12) * 0.015 + (sep - 7) * 0.02)) : 0);
+            const dynExt = 1 + dynPull;
+            const wantD = this.fitDistance(this.fx, this.fz, forceFull ? Math.min(this.maxHalfX, this.limitX + 2) : hx * dynExt, forceFull ? this.limitZ + 2 : hz * dynExt);
             this.dist += (wantD - this.dist) * (this.snap ? 1 : 1 - Math.exp(-dt * 3));
             this.snap = false;
             this.shakeT += dt * 60;
@@ -10292,7 +10307,29 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
             this.rig = new camera_js_1.CameraRig(mode, aspect, this.arena.bounds.halfW, this.arena.bounds.halfL);
             this.scene.shadow = { center: [0, 0, 0], radius: mode === 'footy' ? 20 : 15, distance: 50, strength: 0.55 };
             this.rig.update(1, sim.ball, sim.human);
-            if (typeof window !== 'undefined' && window.CharactersGLB) {
+            this.threeSession = null;
+            if (typeof window !== 'undefined' && window.ThreeMatchEngine && this.renderer && this.renderer.canvas && this.renderer.canvas.parentElement) {
+                this.threeSession = window.ThreeMatchEngine.createSession({
+                    sim,
+                    stadium,
+                    ballVisual: this.ballVisual,
+                    equipped: eq,
+                    quality: (opts && opts.quality) || 'high',
+                    hostParent: this.renderer.canvas.parentElement,
+                    legacyCanvas: this.renderer.canvas,
+                    FB: football_js_3.FB,
+                    BB: basketball_js_3.BB,
+                    texHelpers: {
+                        pitchPlaneSize: textures_js_3.pitchPlaneSize,
+                        courtPlaneSize: textures_js_3.courtPlaneSize,
+                        makePitchTexture: textures_js_3.makePitchTexture,
+                        makeCourtTexture: textures_js_3.makeCourtTexture,
+                        makeBallTexture: textures_js_3.makeBallTexture,
+                        makeNetTexture: textures_js_3.makeNetTexture
+                    }
+                });
+            }
+            if (!this.threeSession && typeof window !== 'undefined' && window.CharactersGLB) {
                 try { window.CharactersGLB.setupMatch(this); } catch (e) {}
             }
         }
@@ -10317,6 +10354,10 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                         this.rig.shake(0.18);
                     break;
                 case 'shot':
+                case 'shotTiming':
+                    if (this.threeSession && e.timingGrade) {
+                        this.threeSession.triggerTimingFeedback(e.timingGrade);
+                    }
                     break;
                 case 'bounce':
                     if (e.speed > 3)
@@ -10344,6 +10385,9 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                 case 'goal': {
                     const gz = e.z;
                     this.arena.netHit(e.team === 0 ? 0 : 1);
+                    if (this.threeSession) {
+                        this.threeSession.triggerNetImpulse(e.team === 0 ? 0 : 1, 1.0);
+                    }
                     fx.celebrate(e.x, 0, gz < 0 ? gz + 4 : gz - 4);
                     fx.burst(e.x, 1.2, gz, 40, 10, 0xffffff, 0.8, 0.4, 4);
                     fx.pulse(e.x, 0.3, gz < 0 ? gz - 0.5 : gz + 0.5, 0xffe27a);
@@ -10354,6 +10398,9 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                     break;
                 }
                 case 'score':
+                    if (this.threeSession) {
+                        this.threeSession.triggerNetImpulse(e.team === 0 ? 0 : 1, e.dunk ? 1.15 : 0.85);
+                    }
                     fx.celebrate(e.x, 3, e.z * 0.8, e.points >= 3 || e.dunk);
                     fx.burst(e.x, 3.1, e.z, e.swish ? 24 : 16, 7.5, e.points >= 3 ? 0xffd24a : 0xffffff, 0.45, 0.16, 9, true);
                     fx.pulse(e.x, 3.05, e.z, e.points >= 3 ? 0xffd24a : 0xffa040, 11.5, 22);
@@ -10412,9 +10459,13 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
             this.rig.update(dt, b, sim.human, sim.phase === 'ended');
             const s = this.scene.shadow;
             s.center = [this.rig.cam.target[0], 0, this.rig.cam.target[2]];
-            this.renderer.render(this.scene, this.rig.cam);
-            if (typeof window !== 'undefined' && window.CharactersGLB) {
-                try { window.CharactersGLB.renderMatch(this, dt); } catch (e) {}
+            if (this.threeSession) {
+                this.threeSession.render(dt, this.rig, this.fx);
+            } else {
+                this.renderer.render(this.scene, this.rig.cam);
+                if (typeof window !== 'undefined' && window.CharactersGLB) {
+                    try { window.CharactersGLB.renderMatch(this, dt); } catch (e) {}
+                }
             }
         }
         applySnapshot(snap) {
@@ -10497,9 +10548,13 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
             }
             const s = this.scene.shadow;
             s.center = [c.target[0], 0, c.target[2]];
-            this.renderer.render(this.scene, c);
-            if (typeof window !== 'undefined' && window.CharactersGLB) {
-                try { window.CharactersGLB.renderMatch(this, dt); } catch (e) {}
+            if (this.threeSession) {
+                this.threeSession.render(dt, this.rig, this.fx);
+            } else {
+                this.renderer.render(this.scene, c);
+                if (typeof window !== 'undefined' && window.CharactersGLB) {
+                    try { window.CharactersGLB.renderMatch(this, dt); } catch (e) {}
+                }
             }
         }
         restoreLivePositions() {
@@ -10521,6 +10576,10 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
             return this.rig.cam.worldToScreen(x, y, z, w, h);
         }
         dispose() {
+            if (this.threeSession) {
+                try { this.threeSession.dispose(); } catch (e) {}
+                this.threeSession = null;
+            }
             if (typeof window !== 'undefined' && window.CharactersGLB) {
                 try { window.CharactersGLB.disposeMatch(this); } catch (e) {}
             }
@@ -11815,11 +11874,13 @@ define("ui/hud", ["require", "exports", "core/input", "i18n/index", "ui/dom", "d
             this.staminaFill.style.transform = `scaleX(${st / 100})`;
             this.staminaWrap.classList.toggle('low', st < 22);
             const charging = hu.shootCharging;
+            const inGreen = charging && hu.shootCharge >= 0.68 && hu.shootCharge <= 0.88;
             this.power.classList.toggle('show', charging);
             if (charging)
                 this.powerFill.style.transform = `scaleX(${hu.shootCharge})`;
             this.btnShoot.style.setProperty('--p', charging ? String(hu.shootCharge) : '0');
             this.btnShoot.classList.toggle('charging', charging);
+            this.btnShoot.classList.toggle('green-zone', inGreen);
             this.btnShoot.classList.toggle('down', this.input.isHeld('shoot'));
             const tk = hu.tackle;
             const cd = tk.cooldown > 0 ? tk.cooldown / Math.max(0.01, tk.cooldownMax) : 0;
@@ -12126,14 +12187,14 @@ define("core/save", ["require", "exports", "core/input", "data/shop"], function 
     exports.Store = Store;
     function levelFor(xp) {
         let level = 1;
-        let rest = xp;
+        let rest = Math.max(0, Math.floor(xp || 0));
         let need = 100;
-        while (rest >= need) {
+        while (rest >= need && level < 30) {
             rest -= need;
             level++;
             need = Math.round(100 + (level - 1) * 40);
         }
-        return { level, into: rest, need };
+        return { level: Math.min(30, level), into: level >= 30 ? need : rest, need };
     }
 });
 define("core/telegram", ["require", "exports"], function (require, exports) {
@@ -13601,10 +13662,20 @@ define("core/game", ["require", "exports", "gfx/renderer", "render/matchview", "
                 case 'shot':
                     if (!e.dunk)
                         a.play(mode === 'hoops' ? 'shot_hoops' : 'shot', mode === 'hoops' ? 0.94 : 0.96, 1, spatial);
+                    if (e.timingGrade === 'green' && mine(e.id)) {
+                        a.play('claim', 0.34, 1.38);
+                        telegram_js_1.telegram.haptic('medium');
+                    }
                     if (mode === 'footy' && typeof window !== 'undefined' && window.GameFeel)
                         window.GameFeel.triggerHitStop(this, 0.026);
-                    if (mine(e.id))
+                    if (mine(e.id) && e.timingGrade !== 'green')
                         telegram_js_1.telegram.haptic('light');
+                    break;
+                case 'shotTiming':
+                    if (e.timingGrade === 'green' && mine(e.id)) {
+                        a.play('claim', 0.36, 1.34);
+                        telegram_js_1.telegram.haptic('medium');
+                    }
                     break;
                 case 'dunk':
                     a.play('dunk', 1.0, 1, spatial);
@@ -13630,10 +13701,14 @@ define("core/game", ["require", "exports", "gfx/renderer", "render/matchview", "
                     break;
                 }
                 case 'cut':
-                    if (mode === 'hoops')
+                    if (mode === 'hoops') {
                         a.play('squeak', Math.min(0.85, 0.55 + ((e.speed || 4) / 14)), 0.96 + Math.random() * 0.08, spatial);
-                    else
+                        if (sim.ball && sim.ball.owner && sim.ball.owner.id === e.id) {
+                            a.play('dribble_court', 0.72, 1.08, spatial);
+                        }
+                    } else {
                         a.play('step', 0.48, 0.92, spatial);
+                    }
                     break;
                 case 'block':
                     a.play('steal', 1.05, 0.92, spatial);
@@ -14106,7 +14181,15 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
         return scored.slice(0, n).map((x) => x.q);
     }
     function activeDaily(d = new Date()) {
-        return pickFor(exports.DAILY_POOL, dayKey(d), 3);
+        const k = dayKey(d);
+        const univ = exports.DAILY_POOL.filter((q) => q.metric === 'wins' || q.metric === 'tackles' || q.metric === 'matches');
+        const footy = exports.DAILY_POOL.filter((q) => q.metric === 'goals' || q.metric === 'footyMatches');
+        const hoops = exports.DAILY_POOL.filter((q) => q.metric === 'points' || q.metric === 'hoopsMatches' || q.metric === 'threes');
+        return [
+            pickFor(univ, k + '_u', 1)[0],
+            pickFor(footy, k + '_f', 1)[0],
+            pickFor(hoops, k + '_h', 1)[0],
+        ].filter(Boolean);
     }
     function activeWeekly(d = new Date()) {
         return pickFor(exports.WEEKLY_POOL, weekKey(d), 3);
@@ -14209,6 +14292,7 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
         save.ach.questsClaimed += 1;
         return 'ok';
     }
+    if (typeof window !== 'undefined') window.__fvhQuests = exports;
 });
 define("core/progress", ["require", "exports", "data/shop", "core/packs", "core/save", "core/quests"], function (require, exports, shop_js_6, packs_js_2, save_js_1, quests_js_1) {
     "use strict";
@@ -15802,6 +15886,10 @@ define("app", ["require", "exports", "core/audio", "core/game", "core/input", "c
             this.store.update((d) => {
                 d.coins += rewards.coins;
                 d.xp += rewards.xp;
+                const nextLv = (0, save_js_3.levelFor)(d.xp).level;
+                d.level = nextLv;
+                if (!d.profile) d.profile = {};
+                d.profile.level = nextLv;
                 const st = d.stats;
                 st.played++;
                 st.matches = Math.max(st.matches || 0, st.played);
@@ -15887,6 +15975,10 @@ define("app", ["require", "exports", "core/audio", "core/game", "core/input", "c
             this.store.update((d) => {
                 d.coins += rewards.coins;
                 d.xp += rewards.xp;
+                const nextLv = (0, save_js_3.levelFor)(d.xp).level;
+                d.level = nextLv;
+                if (!d.profile) d.profile = {};
+                d.profile.level = nextLv;
                 const st = d.stats;
                 st.played++;
                 st.matches = Math.max(st.matches || 0, st.played);

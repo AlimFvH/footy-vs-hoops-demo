@@ -87,8 +87,8 @@ assert.strictEqual(serverJs.includes("'pkg_coins_3000': 500"), true, '3000 coins
 assert.strictEqual(serverJs.includes('/api/withdraw'), false, 'Withdrawal endpoint must not exist');
 assert.strictEqual(redesignJs.includes('tokenWithdrawNotice'), true, 'Token withdraw notice present');
 
-// Season 1 prelaunch
-assert.strictEqual(serverJs.includes("state: process.env.SEASON_STATE || 'prelaunch'"), true, 'Season 1 status defaults to prelaunch');
+// Season 1 active by default (prelaunch supported via env)
+assert.strictEqual(serverJs.includes("state: process.env.SEASON_STATE || 'active'"), true, 'Season 1 status defaults to active');
 
 console.log('✓ Verified: All economy, Stars pricing, and security invariants strictly preserved.');
 

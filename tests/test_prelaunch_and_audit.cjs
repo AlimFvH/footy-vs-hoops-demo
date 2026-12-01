@@ -10,14 +10,14 @@ console.log('=== FOOTY vs HOOPS Pre-Launch & Audit Verification Suite ===\n');
 const redesignJs = fs.readFileSync(path.join(__dirname, '../js/redesign.js'), 'utf8');
 const serverJs = fs.readFileSync(path.join(__dirname, '../server/server.js'), 'utf8');
 
-// 1. Season Must Not Start Yet (Pre-launch State)
-console.log('Test 1: Checking server pre-launch state and season configuration...');
+// 1. Season 1 Live Configuration & Pre-Launch Override Support
+console.log('Test 1: Checking server season configuration...');
 assert(serverJs.includes('const SEASON_CONFIG = {'), 'Server must define SEASON_CONFIG');
-assert(serverJs.includes("state: process.env.SEASON_STATE || 'prelaunch'"), 'Default season state must be prelaunch');
+assert(serverJs.includes("state: process.env.SEASON_STATE || 'active'"), 'Default season state must be active');
 assert(serverJs.includes('seasonLengthDays: 15'), 'Season length must be preserved at 15 days');
 assert(serverJs.includes('process.env.SEASON_START_TIME'), 'Season start time must be configurable via environment without inventing active date');
 assert(serverJs.includes('/api/season/status'), 'Server must expose /api/season/status endpoint');
-console.log('  [PASS] Server-controlled pre-launch state verified');
+console.log('  [PASS] Server-controlled active season & prelaunch override verified');
 
 // 2. Zero Seasonal Points During Pre-Launch & AI Matches
 console.log('Test 2: Verifying seasonal points rule (0 in pre-launch, AI awards no season points)...');
