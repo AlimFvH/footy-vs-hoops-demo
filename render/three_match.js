@@ -14,9 +14,9 @@ import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
 const CHAR_GLB_URLS = {
-  footy: '/assets/characters/footy10.glb?v=15.0.0-stage3',
-  hoops: '/assets/characters/hoops23.glb?v=15.0.0-stage3',
-  keeper: '/assets/characters/keeper1.glb?v=15.0.0-stage3'
+  footy: '/assets/characters/footy10.glb?v=16.0.0-pro',
+  hoops: '/assets/characters/hoops23.glb?v=16.0.0-pro',
+  keeper: '/assets/characters/keeper1.glb?v=16.0.0-pro'
 };
 
 const _gltfLoader = new GLTFLoader();
@@ -208,7 +208,7 @@ class ThreeMatchSession {
     if (env) this.scene.environment = env;
     this.scene.environmentIntensity = this.mode === 'hoops' ? 0.55 : 0.42;
 
-    this.camera = new THREE.PerspectiveCamera(this.mode === 'footy' ? 40 : 35, 16 / 9, 0.25, 320);
+    this.camera = new THREE.PerspectiveCamera(this.mode === 'footy' ? 46 : 43, 16 / 9, 0.25, 320);
 
     // Pre-allocated scratch helpers (zero per-frame GC churn)
     this._v1 = new THREE.Vector3();
@@ -222,6 +222,13 @@ class ThreeMatchSession {
     this.goalNets = [];          // { mesh, origPos, dir, amp, phase }
     this.hoopAssemblies = [];    // { root, rimGroup, netMesh, origPos, baseY, amp, phase }
     this.ledMeshes = [];
+    this.ledBoards = [];         // { mat, repX }
+    this.ledSlideTexs = [];      // [CanvasTexture, ...]
+    this.ledSlideIdx = 0;
+    this.ledClock = 0;
+    this.ledFlashT = 0;
+    this.ledLastScoreKey = '';
+    this.ledScoreTex = null;
     this.turfMarks = [];
     this.nextMarkIdx = 0;
     this.crowdInst = null;
@@ -441,9 +448,10 @@ class ThreeMatchSession {
         }
       }
 
-      // Stadium Tiered Stands & Crowd + 4 Broadcast Floodlight Pylons
+      // Stadium Tiered Stands & Crowd + 4 Broadcast Floodlight Pylons + Animated 3D LED Perimeter
       this._buildStandsAndCrowd(W + 3.2, L + 4.2, 5, 1.65, t);
       this._buildFloodlights(W + 5.8, L + 5.0, accentHex);
+      this._buildLedPerimeter('footy', { W, L, GW, GD }, accentHex, t);
     } else {
       // BASKETBALL COURT
       const BB = this.opts.BB;
@@ -510,13 +518,25 @@ class ThreeMatchSession {
 
         const hoopGroup = new THREE.Group();
 
+        // Frame & Backboard materials (South near-camera hoop fades cleanly when between lens & court)
+        const isSouth = (s === 1);
+        const hGlassMat = isSouth
+          ? new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.14, roughness: 0.12, metalness: 0.05, depthWrite: false })
+          : glassMat;
+        const hFrameMat = isSouth
+          ? new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.35, transparent: true, opacity: 0.28, depthWrite: false })
+          : frameMat;
+        const hRimMat = isSouth
+          ? new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x7c2d12, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.45, transparent: true, opacity: 0.42, depthWrite: false })
+          : rimMat;
+
         // Tempered glass backboard + frame
-        const board = new THREE.Mesh(new THREE.BoxGeometry(2 * BOARD_W, bh, 2 * BOARD_T), glassMat);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(2 * BOARD_W, bh, 2 * BOARD_T), hGlassMat);
         board.position.set(0, bcy, bz);
         hoopGroup.add(board);
 
         // Shooter square outline on glass
-        const sqMat = new THREE.MeshBasicMaterial({ color: accentHex });
+        const sqMat = new THREE.MeshBasicMaterial({ color: accentHex, transparent: isSouth, opacity: isSouth ? 0.28 : 1.0, depthWrite: !isSouth });
         const sqTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.02), sqMat);
         sqTop.position.set(0, RIM_H + 0.52, bz - s * (BOARD_T + 0.01));
         const sqL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.48, 0.02), sqMat);
@@ -533,35 +553,39 @@ class ThreeMatchSession {
           [0.06, bh, BOARD_W, bcy]
         ];
         for (const [fw, fh, fx, fy] of frameParts) {
-          const frMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 2 * BOARD_T + 0.025), frameMat);
+          const frMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 2 * BOARD_T + 0.025), hFrameMat);
           frMesh.position.set(fx, fy, bz);
-          frMesh.castShadow = true;
+          frMesh.castShadow = !isSouth;
           hoopGroup.add(frMesh);
         }
 
         // Breakaway Rim + Spring Box + Tapered Subdivided Net
         const rimGroup = new THREE.Group();
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_TUBE, 12, 28), rimMat);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_TUBE, 12, 28), hRimMat);
         rim.rotation.x = Math.PI / 2;
         rim.position.set(0, RIM_H, hz);
-        rim.castShadow = true;
+        rim.castShadow = !isSouth;
 
         const mountLen = Math.max(0.1, Math.abs(bz - hz) - RIM_R);
-        const mount = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, mountLen), frameMat);
+        const mount = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, mountLen), hFrameMat);
         mount.position.set(0, RIM_H, (hz + bz + s * RIM_R) / 2);
 
-        const springBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.14), rimMat);
+        const springBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.14), hRimMat);
         springBox.position.set(0, RIM_H, hz + s * (RIM_R - 0.04));
 
         const netGeo = new THREE.CylinderGeometry(RIM_R * 0.96, RIM_R * 0.54, NET_H, 16, 6, true);
         const netOrig = new Float32Array(netGeo.attributes.position.array);
-        const netMesh = new THREE.Mesh(netGeo, netMat);
+        const hNetMat = isSouth
+          ? new THREE.MeshStandardMaterial({ map: netMat.map, transparent: true, opacity: 0.25, alphaTest: 0.08, side: THREE.DoubleSide, roughness: 0.85, depthWrite: false })
+          : netMat;
+        const netMesh = new THREE.Mesh(netGeo, hNetMat);
         netMesh.position.set(0, RIM_H - NET_H / 2, hz);
 
         rimGroup.add(rim, mount, springBox, netMesh);
         hoopGroup.add(rimGroup);
 
-        // Stanchion & Safety Pad
+        // Stanchion & Safety Pad (auto-hidden when camera is behind South stanchion so pole never blocks court!)
+        const stanchionGrp = new THREE.Group();
         const poleZ = s * (L + APRON + 1.1);
         const poleH = BOARD_TOP + 0.35;
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, poleH, 12), poleMat);
@@ -576,13 +600,122 @@ class ThreeMatchSession {
         base.position.set(0, 0.36, poleZ);
         const safetyPad = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.55, 0.55), new THREE.MeshStandardMaterial({ color: padCol, roughness: 0.6 }));
         safetyPad.position.set(0, 0.78, poleZ - s * 0.38);
-        hoopGroup.add(pole, arm, base, safetyPad);
+        stanchionGrp.add(pole, arm, base, safetyPad);
+        if (isSouth) stanchionGrp.visible = false;
+        hoopGroup.add(stanchionGrp);
 
         this.scene.add(hoopGroup);
-        this.hoopAssemblies.push({ root: hoopGroup, rimGroup, netMesh, origPos: netOrig, hz, amp: 0, phase: 0 });
+        this.hoopAssemblies.push({ root: hoopGroup, rimGroup, netMesh, stanchionGrp, isSouth, origPos: netOrig, hz, amp: 0, phase: 0 });
       }
 
       this._buildStandsAndCrowd(W + APRON + 2.8, L + APRON + 2.8, 5, 1.45, t);
+      this._buildLedPerimeter('hoops', { W, L, APRON }, accentHex, t);
+    }
+  }
+
+  _makeLedCanvasTex(slideObj, repX = 1) {
+    const texHelpers = this.opts.texHelpers || {};
+    let canvas = null;
+    if (typeof texHelpers.makeLedTexture === 'function') {
+      canvas = texHelpers.makeLedTexture([slideObj], 0x050914);
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 128;
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#070c1a';
+      g.fillRect(0, 0, 1024, 128);
+      g.fillStyle = '#' + ((slideObj.accent || 0x38bdf8).toString(16).padStart(6, '0'));
+      g.fillRect(0, 4, 1024, 6);
+      g.fillRect(0, 118, 1024, 6);
+      g.fillStyle = '#ffffff';
+      g.font = '900 54px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(slideObj.text || 'FOOTY vs HOOPS', 512, 64);
+    }
+    const tex = makeCanvasTexture(canvas, { repeat: true, anisotropy: 4 });
+    tex.repeat.set(Math.max(1, repX), 1);
+    return tex;
+  }
+
+  _buildLedPerimeter(mode, dims, accentHex, t) {
+    const adCfg = this.opts.adConfig || {};
+    if (adCfg.enabled === false) return;
+
+    const pChar = this.opts.playerChar === 'hoops' ? 'HOOPS' : 'FOOTY';
+    const oChar = pChar === 'FOOTY' ? 'HOOPS' : 'FOOTY';
+    const sc = (this.sim && this.sim.score) || [0, 0];
+    const scoreSlide = { text: `${pChar}  ${sc[0]} : ${sc[1]}  ${oChar}`, accent: pChar === 'FOOTY' ? 0x00f0ff : 0xf97316, color: 0xffffff };
+    const cfgSlides = (mode === 'hoops' ? adCfg.hoopsSlides : adCfg.footySlides) || adCfg.slides || [];
+    const slides = [
+      scoreSlide,
+      { text: 'FOOTY vs HOOPS · ARENA CLASH', accent: accentHex, color: 0xffffff },
+      { text: '$FOOTY vs $HOOPS • PLAY-TO-AIRDROP', accent: 0xfacc15, color: 0xffffff },
+      ...cfgSlides.slice(0, 1)
+    ];
+
+    this.ledSlideTexs = slides.map((s) => this._makeLedCanvasTex(s, 1));
+    this.ledScoreTex = this.ledSlideTexs[0];
+    this.ledLastScoreKey = `${sc[0]}:${sc[1]}`;
+
+    const cabinetMat = new THREE.MeshStandardMaterial({ color: t.boards ?? 0x070b14, roughness: 0.42, metalness: 0.45 });
+    const mkLedBoard = (len, height, x, y, z, rotY, tiltX, repX = 1) => {
+      const tex = this.ledSlideTexs[0].clone();
+      tex.needsUpdate = true;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repX, 1);
+
+      const screenMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.92,
+        roughness: 0.22,
+        metalness: 0.08
+      });
+
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = rotY;
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.24), cabinetMat);
+      body.castShadow = true;
+      grp.add(body);
+
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, height - 0.08), screenMat);
+      face.position.set(0, 0, 0.13);
+      face.rotation.x = tiltX;
+      grp.add(face);
+
+      this.scene.add(grp);
+      this.ledBoards.push({ mat: screenMat, repX });
+    };
+
+    if (mode === 'footy') {
+      const { W, L, GW, GD } = dims;
+      const sideX = W + 1.05;
+      const sideLen = 2 * L + 1.2;
+      // Side sidelines angled cleanly inward
+      mkLedBoard(sideLen, 1.15, -sideX, 0.62, 0, Math.PI / 2, -0.14, 4);
+      mkLedBoard(sideLen, 1.15, sideX, 0.62, 0, -Math.PI / 2, -0.14, 4);
+      // North endline left & right flanking the goal + high Stadium Fascia Scoreboard
+      const seg = Math.max(3, (W - GW - 1.2));
+      mkLedBoard(seg, 1.12, -(GW + seg * 0.5 + 0.65), 0.60, -(L + 0.65), 0, -0.12, 1);
+      mkLedBoard(seg, 1.12, (GW + seg * 0.5 + 0.65), 0.60, -(L + 0.65), 0, -0.12, 1);
+      mkLedBoard(15.5, 1.75, 0, 3.35, -(L + GD + 1.85), 0, 0.08, 1);
+    } else {
+      const { W, L, APRON } = dims;
+      const sideX = W + APRON + 0.55;
+      const sideLen = 2 * (L + APRON) + 0.4;
+      mkLedBoard(sideLen, 0.92, -sideX, 0.48, 0, Math.PI / 2, -0.14, 3);
+      mkLedBoard(sideLen, 0.92, sideX, 0.48, 0, -Math.PI / 2, -0.14, 3);
+      // North baseline LED ribbons + elevated arena fascia banner behind the hoop
+      const endSeg = Math.max(3.2, W + APRON - 2.6);
+      mkLedBoard(endSeg, 0.92, -(2.4 + endSeg * 0.5), 0.48, -(L + APRON + 0.45), 0, -0.12, 1);
+      mkLedBoard(endSeg, 0.92, (2.4 + endSeg * 0.5), 0.48, -(L + APRON + 0.45), 0, -0.12, 1);
+      mkLedBoard(13.0, 1.32, 0, 2.35, -(L + APRON + 2.35), 0, 0.08, 1);
     }
   }
 
@@ -671,8 +804,8 @@ class ThreeMatchSession {
   }
 
   _buildBall() {
-    // Authentic pro sports visual ball radius (0.24m soccer, 0.21m basketball)
-    const r = this.mode === 'footy' ? 0.24 : 0.21;
+    // Bold heroic sports visual ball radius (0.27m soccer, 0.24m basketball) matching scaled-up athletes
+    const r = this.mode === 'footy' ? 0.27 : 0.24;
     this.visualBallR = r;
     const bv = this.opts.ballVisual || {};
     const texHelpers = this.opts.texHelpers || {};
@@ -710,8 +843,8 @@ class ThreeMatchSession {
     const group = new THREE.Group();
     group.visible = false;
 
-    const rIn = 0.84;
-    const rOut = 1.06;
+    const rIn = 0.96;
+    const rOut = 1.24;
     const arcSpan = Math.PI * 1.15; // sweeping semicircle in front/under player
 
     // Dark base track ring
@@ -800,17 +933,23 @@ class ThreeMatchSession {
       return charType === 'hoops' ? 'assets/kits/hoops_kit_classic.png' : 'assets/kits/footy_kit_classic.png';
     };
 
+    const playerFaction = this.opts.playerChar === 'hoops' ? 'hoops' : 'footy';
+    const oppFaction = this.opts.oppChar || (playerFaction === 'footy' ? 'hoops' : 'footy');
+    this.playerFaction = playerFaction;
+    this.oppFaction = oppFaction;
+
     for (const ag of this.sim.agents) {
-      const charType = ag.role === 'keeper' ? 'keeper' : this.mode;
+      const isTeam0 = (ag.team === 0);
+      const charType = ag.role === 'keeper' ? 'keeper' : (isTeam0 ? playerFaction : oppFaction);
       const root = new THREE.Group();
 
       // Team ring at athlete's feet
-      const ringCol = ag.human ? 0x00e5ff : (ag.team === 0 ? 0x38bdf8 : 0xf97316);
-      const ringGeo = new THREE.RingGeometry(0.48, 0.59, 28);
+      const ringCol = ag.human ? 0x00e5ff : (isTeam0 ? 0x38bdf8 : 0xf97316);
+      const ringGeo = new THREE.RingGeometry(0.56, 0.70, 28);
       const ringMat = new THREE.MeshBasicMaterial({
         color: ringCol,
         transparent: true,
-        opacity: ag.human ? 0.85 : 0.55,
+        opacity: ag.human ? 0.88 : 0.62,
         side: THREE.DoubleSide,
         depthWrite: false
       });
@@ -821,23 +960,32 @@ class ThreeMatchSession {
 
       // Soft ground contact shadow disc
       const sh = new THREE.Mesh(
-        new THREE.CircleGeometry(0.46, 20),
-        new THREE.MeshBasicMaterial({ color: 0x050814, transparent: true, opacity: 0.36, depthWrite: false })
+        new THREE.CircleGeometry(0.55, 20),
+        new THREE.MeshBasicMaterial({ color: 0x050814, transparent: true, opacity: 0.38, depthWrite: false })
       );
       sh.rotation.x = -Math.PI / 2;
       sh.position.y = 0.012;
       root.add(sh);
 
-      // Determine skin kit ID
-      const slot = this.mode === 'footy' ? 'skin.footy' : 'skin.hoops';
-      const defaultKit = this.mode === 'footy' ? 'footy_classic' : 'hoops_classic';
-      let kitId = ag.human ? (equipped[slot] || defaultKit) : (ag.team === 0 ? defaultKit : (this.mode === 'footy' ? 'footy_6_crimson' : 'hoops_0_neon'));
-      if (ag.role === 'keeper') kitId = 'keeper_0_volt';
+      // Determine skin kit ID strictly by Faction (so FOOTY always plays Footballer vs Basketballer in BOTH modes!)
+      const slot = charType === 'footy' ? 'skin.footy' : 'skin.hoops';
+      const defaultKit = charType === 'footy' ? 'footy_classic' : 'hoops_classic';
+      let kitId;
+      if (ag.role === 'keeper') {
+        kitId = isTeam0 ? 'keeper_0_volt' : 'footy_6_crimson';
+      } else if (isTeam0) {
+        kitId = equipped[slot] || this.opts.playerSkinId || defaultKit;
+      } else {
+        // Distinct contrasting rival uniform in opponent faction
+        const oppDefault = charType === 'hoops' ? 'hoops_2_chicago' : 'footy_6_crimson';
+        kitId = oppDefault;
+      }
 
       this.scene.add(root);
       const entry = {
         agent: ag,
         charType,
+        kitId,
         root,
         ringMesh,
         model: null,
@@ -859,11 +1007,11 @@ class ThreeMatchSession {
       loadCachedGLTF(url).then((gltf) => {
         if (this.disposed) return;
         const cloned = SkeletonUtils.clone(gltf.scene);
-        // Normalize athlete height cleanly (~1.96m in-match presence)
+        // Heroic stylized athlete scale (~2.46m–2.58m so characters read boldly on mobile portrait screens!)
         cloned.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(cloned);
         const h = Math.max(0.2, box.max.y - box.min.y);
-        const targetH = charType === 'hoops' ? 2.02 : (charType === 'keeper' ? 1.98 : 1.92);
+        const targetH = charType === 'hoops' ? 2.58 : (charType === 'keeper' ? 2.52 : 2.46);
         const s = targetH / h;
         cloned.scale.setScalar(s);
         // CharacterArmature exported from Blender faces -Y -> +Z/-Z match facing calibration:
@@ -1019,12 +1167,62 @@ class ThreeMatchSession {
   }
 
   triggerNetImpulse(sideIdx, amp = 1.0) {
+    this.ledFlashT = 1.35;
     if (this.mode === 'footy') {
       const n = this.goalNets[sideIdx];
       if (n) { n.amp = Math.max(n.amp, amp); n.phase = 0; }
     } else {
       const h = this.hoopAssemblies[sideIdx];
       if (h) { h.amp = Math.max(h.amp, amp); h.phase = 0; }
+    }
+  }
+
+  _updateLedPerimeter(h) {
+    if (!this.ledBoards || !this.ledBoards.length || !this.ledSlideTexs.length) return;
+    this.ledClock += h;
+    if (this.ledFlashT > 0) this.ledFlashT = Math.max(0, this.ledFlashT - h);
+
+    // Update dynamic match score slide if scoreboard changed
+    const sc = (this.sim && this.sim.score) || [0, 0];
+    const scoreKey = `${sc[0]}:${sc[1]}`;
+    if (scoreKey !== this.ledLastScoreKey && this.ledScoreTex) {
+      this.ledLastScoreKey = scoreKey;
+      const pChar = this.opts.playerChar === 'hoops' ? 'HOOPS' : 'FOOTY';
+      const oChar = pChar === 'FOOTY' ? 'HOOPS' : 'FOOTY';
+      const newTex = this._makeLedCanvasTex({
+        text: `${pChar}  ${sc[0]} : ${sc[1]}  ${oChar}`,
+        accent: pChar === 'FOOTY' ? 0x00f0ff : 0xf97316,
+        color: 0xffffff
+      }, 1);
+      if (this.ledSlideTexs[0]) this.ledSlideTexs[0].dispose();
+      this.ledSlideTexs[0] = newTex;
+      this.ledScoreTex = newTex;
+      this.ledFlashT = 1.4;
+      if (this.ledSlideIdx === 0) {
+        for (const b of this.ledBoards) {
+          b.mat.map.image = newTex.image;
+          b.mat.map.needsUpdate = true;
+        }
+      }
+    }
+
+    const nextSlide = Math.floor(this.ledClock / 4.8) % this.ledSlideTexs.length;
+    if (nextSlide !== this.ledSlideIdx) {
+      this.ledSlideIdx = nextSlide;
+      const srcTex = this.ledSlideTexs[nextSlide];
+      for (const b of this.ledBoards) {
+        b.mat.map.image = srcTex.image;
+        b.mat.map.needsUpdate = true;
+      }
+    }
+
+    const flashGlow = this.ledFlashT > 0 ? (0.45 * Math.abs(Math.sin(this.ledFlashT * 9))) : 0;
+    const pulse = 0.88 + 0.14 * Math.sin(this.ledClock * 2.2) + flashGlow;
+    for (const b of this.ledBoards) {
+      if (b.mat.map) {
+        b.mat.map.offset.x = (b.mat.map.offset.x + h * 0.045) % 1;
+      }
+      b.mat.emissiveIntensity = pulse;
     }
   }
 
@@ -1172,8 +1370,9 @@ class ThreeMatchSession {
       }
     }
 
-    // 4. Update Underfoot Charge & Timing Arc
+    // 4. Update Underfoot Charge & Timing Arc + Animated LED Boards
     this._updateChargeArc();
+    this._updateLedPerimeter(h);
 
     // 5. Update Goal Nets & Hoop Rim/Net Sway
     for (const n of this.goalNets) {
@@ -1195,6 +1394,9 @@ class ThreeMatchSession {
     }
     for (let i = 0; i < this.hoopAssemblies.length; i++) {
       const ha = this.hoopAssemblies[i];
+      if (ha.isSouth && ha.stanchionGrp) {
+        ha.stanchionGrp.visible = (this.camera.position.z < ha.hz - 2.0);
+      }
       const simH = this.sim.hoops && this.sim.hoops[i === 0 ? 1 : 0];
       const netImpulse = Math.max(ha.amp, simH ? Math.min(1, simH.net || 0) : 0);
       if (netImpulse > 0.01) {
@@ -1264,6 +1466,11 @@ class ThreeMatchSession {
     if (this.legacyCanvas) {
       this.legacyCanvas.style.opacity = '1';
     }
+    for (const st of (this.ledSlideTexs || [])) {
+      if (st) st.dispose();
+    }
+    this.ledSlideTexs = [];
+    this.ledBoards = [];
     this.scene.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
@@ -1279,7 +1486,7 @@ window.ThreeMatchEngine = {
     return typeof window !== 'undefined' && typeof document !== 'undefined' && !!window.WebGLRenderingContext;
   },
   preload(mode) {
-    const urls = mode === 'hoops' ? [CHAR_GLB_URLS.hoops] : [CHAR_GLB_URLS.footy, CHAR_GLB_URLS.keeper];
+    const urls = mode === 'hoops' ? [CHAR_GLB_URLS.footy, CHAR_GLB_URLS.hoops] : [CHAR_GLB_URLS.footy, CHAR_GLB_URLS.hoops, CHAR_GLB_URLS.keeper];
     return Promise.all(urls.map((u) => loadCachedGLTF(u).catch(() => null)));
   },
   createSession(opts) {

@@ -306,7 +306,7 @@ const LEGACY_ITEM_ALIASES = {
 const ITEM_CATALOG = {
   // OFFICIAL FOOTY KITS (EXACT RARITY TIERS)
   'footy_classic': { name: 'Классика #10', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'common', price: 0, isDefault: true },
-  'footy_2_white': { name: 'Чистый Дом', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'common', price: 200, isDefault: true },
+  'footy_2_white': { name: 'Чистый Дом', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'common', price: 200 },
   'footy_6_crimson': { name: 'Багровый Гладиатор', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'common', price: 250 },
   'footy_7_gold': { name: 'Золотой Владыка', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'common', price: 300 },
   'footy_1_sapphire': { name: 'Сапфир Страйкер', category: 'skins', slot: 'skin', mode: 'footy', rarity: 'rare', price: 550 },
@@ -332,7 +332,7 @@ const ITEM_CATALOG = {
 
   // OFFICIAL HOOPS KITS (EXACT RARITY TIERS)
   'hoops_classic': { name: 'Классика #23', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'common', price: 0, isDefault: true },
-  'hoops_2_chicago': { name: 'Чикаго Классик 1998', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'common', price: 200, isDefault: true },
+  'hoops_2_chicago': { name: 'Чикаго Классик 1998', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'common', price: 200 },
   'hoops_3_la': { name: 'ЛА Династия', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'common', price: 250 },
   'hoops_4_boston': { name: 'Бостон Прайд', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'common', price: 300 },
   'hoops_6_charlotte': { name: 'Шарлотт Бриз', category: 'skins', slot: 'skin', mode: 'hoops', rarity: 'rare', price: 550 },
@@ -614,14 +614,14 @@ const QUEST_REWARDS = {
   'w_win10': { coins: 300, xp: 150 },
   'w_score20': { coins: 250, xp: 120 },
   'w_matches15': { coins: 200, xp: 100 },
-  'w_matches12': { coins: 300, xp: 120 },
-  'w_wins6': { coins: 350, xp: 140 },
-  'w_goals15': { coins: 320, xp: 120 },
-  'w_points60': { coins: 320, xp: 120 },
-  'w_tackles25': { coins: 300, xp: 110 },
-  'w_threes8': { coins: 330, xp: 120 },
-  'w_dunks4': { coins: 300, xp: 110 },
-  'w_hard1': { coins: 400, xp: 150 },
+  'w_matches12': { coins: 300, xp: 120, pack: 'clash' },
+  'w_wins6': { coins: 350, xp: 140, pack: 'clash' },
+  'w_goals15': { coins: 320, xp: 120, pack: 'footy' },
+  'w_points60': { coins: 320, xp: 120, pack: 'hoops' },
+  'w_tackles25': { coins: 300, xp: 110, pack: 'footy' },
+  'w_threes8': { coins: 330, xp: 120, pack: 'hoops' },
+  'w_dunks4': { coins: 300, xp: 110, pack: 'hoops' },
+  'w_hard1': { coins: 400, xp: 150, pack: 'clash' },
   'a_first_win': { coins: 100, xp: 50 },
   // Approved Stage 1 Social Tasks: 50 FvH Coin each
   'q_sub_tg': { coins: 50, xp: 50 },
@@ -694,6 +694,19 @@ const UPGRADE_CONFIG = {
   }
 };
 
+function currentQuestDayKey(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function currentQuestWeekKey(now = new Date()) {
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
 function createDefaultPlayer(playerId) {
   return {
     playerId: playerId,
@@ -710,9 +723,7 @@ function createDefaultPlayer(playerId) {
     initialSyncDone: false,
     owned: [
       'footy_classic',
-      'footy_2_white',
       'hoops_classic',
-      'hoops_2_chicago',
       'skin_rookie',
       'skin_bb_onyx',
       'std_footy_classic',
@@ -737,8 +748,9 @@ function createDefaultPlayer(playerId) {
     },
     boostCharges: {},
     armedBoost: null,
-    upgrades: { power: 1, stamina: 1, keeper: 1 },
+    upgrades: { power: 1, stamina: 1, speed: 1, keeper: 1 },
     packs: { free: {}, paid: {} },
+    quests: { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} },
     battlePass: {
       claimedFree: [],
       claimedPremium: [],
@@ -3152,15 +3164,16 @@ const server = http.createServer((req, res) => {
         const pStats = p.stats || {};
         const hasName = Boolean(p.playerName || p.telegramUser);
         const hasStats = Boolean((pStats.wins || 0) > 0 || (pStats.played || 0) > 0 || (pStats.goals || 0) > 0 || (pStats.baskets || 0) > 0 || (p.xp || 0) > 0);
-        if ((!hasName || !p.teamChosen) && !hasStats) continue;
+        if (!hasName && !p.teamChosen && !hasStats) continue;
 
         const curChar = (p.selectedCharacter || p.selectedTeam)
           ? (p.selectedCharacter || p.selectedTeam)
           : ((p.equipped && ((p.equipped['skin.hoops'] && !p.equipped['skin.footy']) || (p.equipped.skin && p.equipped.skin.includes('hoops')))) ? 'hoops' : 'footy');
         const displayName = p.playerName || (p.telegramUser && (p.telegramUser.first_name || p.telegramUser.username)) || ('Athlete ' + pid.slice(4, 8).toUpperCase());
-        const totalWins = pStats.wins || 0;
-        const totalLosses = pStats.losses !== undefined ? pStats.losses : Math.max(0, Math.floor(totalWins * 0.2));
-        const totalPlayed = Math.max(Number(pStats.played || pStats.matches || 0), totalWins + totalLosses);
+        const totalWins = Number(pStats.wins || 0);
+        const totalLosses = Number(pStats.losses || 0);
+        const totalDraws = Number(pStats.draws || 0);
+        const totalPlayed = Math.max(Number(pStats.played || pStats.matches || 0), totalWins + totalLosses + totalDraws);
         const totalMatches = totalPlayed;
         const winRate = totalMatches > 0 ? Math.round((totalWins / totalMatches) * 100) : 0;
 
@@ -3174,12 +3187,25 @@ const server = http.createServer((req, res) => {
           wins: totalWins,
           losses: totalLosses,
           winRate: winRate,
-          goals: pStats.goals || 0,
-          baskets: pStats.baskets || 0,
+          goals: Number(pStats.goals || 0),
+          baskets: Number(pStats.baskets || 0),
           winsByDiff: pStats.winsByDiff || { easy: 0, normal: 0, hard: 0 },
-          coins: p.coins || 0,
-          xp: p.xp || 0,
+          coins: Number(p.coins || 0),
+          xp: Number(p.xp || 0),
           photoUrl: p.photoUrl || (p.telegramUser && (p.telegramUser.photo_url || p.telegramUser.photoUrl)) || null
+        });
+      }
+
+      // Seed active seasonal rivals ONLY if fewer than 4 real athletes exist (never blocks real players as they rank up!)
+      if (athletes.length < 4) {
+        const seasonalSeed = [
+          { id: 'npc_footy_ace', name: 'Leo #10', char: 'footy', club: 'Footy United', level: 4, matches: 10, wins: 7, losses: 3, winRate: 70, goals: 19, baskets: 4, winsByDiff: { easy: 2, normal: 4, hard: 1 }, coins: 1200, xp: 480, isSeasonalBot: true },
+          { id: 'npc_hoops_king', name: 'Marcus #23', char: 'hoops', club: 'Hoops Squad', level: 4, matches: 9, wins: 6, losses: 3, winRate: 67, goals: 3, baskets: 34, winsByDiff: { easy: 2, normal: 3, hard: 1 }, coins: 1150, xp: 440, isSeasonalBot: true },
+          { id: 'npc_footy_wing', name: 'Dani #7', char: 'footy', club: 'Footy United', level: 2, matches: 5, wins: 3, losses: 2, winRate: 60, goals: 8, baskets: 2, winsByDiff: { easy: 1, normal: 2, hard: 0 }, coins: 680, xp: 210, isSeasonalBot: true },
+          { id: 'npc_hoops_flash', name: 'Kobe #8', char: 'hoops', club: 'Hoops Squad', level: 2, matches: 5, wins: 3, losses: 2, winRate: 60, goals: 1, baskets: 18, winsByDiff: { easy: 2, normal: 1, hard: 0 }, coins: 640, xp: 190, isSeasonalBot: true }
+        ];
+        seasonalSeed.forEach(b => {
+          if (!athletes.some(a => a.id === b.id)) athletes.push(b);
         });
       }
 
@@ -3187,25 +3213,24 @@ const server = http.createServer((req, res) => {
         if (isPrelaunch && (cat === 'season' || cat === 'overall' || !cat)) {
           return 0;
         }
-        const wDiff = ath.winsByDiff || {
-          easy: Math.floor((ath.wins || 0) * 0.25),
-          normal: Math.floor((ath.wins || 0) * 0.5),
-          hard: Math.floor((ath.wins || 0) * 0.25)
-        };
-        const winPoints = (wDiff.easy || 0) * 15 + (wDiff.normal || 0) * 30 + (wDiff.hard || 0) * 60;
+        const wDiff = ath.winsByDiff || { easy: 0, normal: Number(ath.wins || 0), hard: 0 };
+        const diffSum = (wDiff.easy || 0) + (wDiff.normal || 0) + (wDiff.hard || 0);
+        const untrackedWins = Math.max(0, Number(ath.wins || 0) - diffSum);
+        const winPoints = (wDiff.easy || 0) * 15 + ((wDiff.normal || 0) + untrackedWins) * 30 + (wDiff.hard || 0) * 60;
+        const matchPoints = (ath.matches || 0) * 10;
         const goalsPoints = (ath.goals || 0) * 6;
         const basketsPoints = (ath.baskets || 0) * 3;
         const xpPoints = Math.floor((ath.xp || 0) / 8);
 
         let raw = 0;
         if (cat === 'footy') {
-          raw = (ath.goals || 0) * 10 + Math.round(winPoints * 0.55);
+          raw = (ath.goals || 0) * 10 + Math.round(winPoints * 0.55) + Math.round(matchPoints * 0.5);
         } else if (cat === 'hoops') {
-          raw = (ath.baskets || 0) * 5 + Math.round(winPoints * 0.45);
+          raw = (ath.baskets || 0) * 5 + Math.round(winPoints * 0.45) + Math.round(matchPoints * 0.5);
         } else if (cat === 'coins') {
           raw = ath.coins || 0;
         } else {
-          raw = winPoints + goalsPoints + basketsPoints + xpPoints;
+          raw = matchPoints + winPoints + goalsPoints + basketsPoints + xpPoints;
         }
 
         if (timeframe === 'weekly') return Math.max(0, Math.round(raw * 0.38));
@@ -3284,6 +3309,8 @@ const server = http.createServer((req, res) => {
           matches: cur.matches || ((cur.wins || 0) + (cur.losses || 0)),
           wins: cur.wins || 0,
           losses: cur.losses || 0,
+          goals: cur.goals || 0,
+          baskets: cur.baskets || 0,
           winRate: cur.winRate || 0,
           photoUrl: cur.photoUrl || null,
           pointsToNext: higher ? Math.max(1, higher.score - cur.score) : 0
@@ -3292,8 +3319,8 @@ const server = http.createServer((req, res) => {
         const p = state.players[qPlayerId];
         const pStats = p.stats || {};
         const tw = pStats.wins || 0;
-        const tl = pStats.losses !== undefined ? pStats.losses : Math.max(0, Math.floor(tw * 0.2));
-        const tm = Math.max(Number(pStats.played || 0), tw + tl);
+        const tl = Number(pStats.losses || 0);
+        const tm = Math.max(Number(pStats.played || pStats.matches || 0), tw + tl);
         playerRankInfo = {
           id: qPlayerId,
           name: p.playerName || 'Athlete (You)',
@@ -3424,7 +3451,13 @@ const server = http.createServer((req, res) => {
           }
           player.coins += 50;
           player.xp += 50;
-          player.level = currentLevelForXp(player.xp);
+          if (!player.quests || typeof player.quests !== 'object') {
+        player.quests = { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} };
+      } else {
+        if (!player.quests.dailyKey) player.quests.dailyKey = currentQuestDayKey();
+        if (!player.quests.weeklyKey) player.quests.weeklyKey = currentQuestWeekKey();
+      }
+      player.level = currentLevelForXp(player.xp);
           player.claimedQuests.push(questId);
           player.updatedAt = Date.now();
           addLedgerEntry(player.playerId, 'reward', 50, 50, player.coins, 'Quest reward: ' + questId, questId);
@@ -3506,6 +3539,12 @@ const server = http.createServer((req, res) => {
       const prevLevel = currentLevelForXp(player.xp);
       player.coins += coinsAward;
       player.xp += xpAward;
+      if (!player.quests || typeof player.quests !== 'object') {
+        player.quests = { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} };
+      } else {
+        if (!player.quests.dailyKey) player.quests.dailyKey = currentQuestDayKey();
+        if (!player.quests.weeklyKey) player.quests.weeklyKey = currentQuestWeekKey();
+      }
       player.level = currentLevelForXp(player.xp);
       const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
       if (levelBonusCoins > 0) player.coins += levelBonusCoins;
@@ -3521,6 +3560,7 @@ const server = http.createServer((req, res) => {
         'Social quest reward: ' + questId,
         questId
       );
+      invalidateLeaderboardCache();
       persistState();
 
       return sendJson(res, 200, {
@@ -3562,6 +3602,7 @@ const server = http.createServer((req, res) => {
       packs: player.packs,
       battlePass: player.battlePass,
       claimedQuests: player.claimedQuests,
+      quests: player.quests || { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} },
       stats: player.stats,
       transactions: (player.transactions || []).slice(-30)
     });
@@ -3630,6 +3671,7 @@ const server = http.createServer((req, res) => {
         }
       });
 
+      invalidateLeaderboardCache();
       persistState();
 
       return sendJson(res, 200, {
@@ -3682,7 +3724,30 @@ const server = http.createServer((req, res) => {
         player.initialSyncDone = true;
       }
 
-      // Merge and protect claimed quests so player progress is never wiped on sync
+      // Merge and protect quests progress & claimed quests so player progress is never wiped on sync
+      if (!player.quests) player.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+      if (data.quests && typeof data.quests === 'object') {
+        const dq = data.quests;
+        if (dq.dailyKey && dq.dailyKey !== player.quests.dailyKey) {
+          player.quests.dailyKey = String(dq.dailyKey);
+        }
+        if (dq.weeklyKey && dq.weeklyKey !== player.quests.weeklyKey) {
+          player.quests.weeklyKey = String(dq.weeklyKey);
+        }
+        if (dq.progress && typeof dq.progress === 'object') {
+          if (!player.quests.progress) player.quests.progress = {};
+          Object.keys(dq.progress).forEach(k => {
+            const val = Number(dq.progress[k]) || 0;
+            player.quests.progress[k] = Math.max(Number(player.quests.progress[k] || 0), val);
+          });
+        }
+        if (dq.claimed && typeof dq.claimed === 'object') {
+          if (!player.quests.claimed) player.quests.claimed = {};
+          Object.keys(dq.claimed).forEach(k => {
+            if (dq.claimed[k]) player.quests.claimed[k] = true;
+          });
+        }
+      }
       if (Array.isArray(data.claimedQuests)) {
         if (!Array.isArray(player.claimedQuests)) player.claimedQuests = [];
         data.claimedQuests.forEach(qId => {
@@ -3773,8 +3838,15 @@ const server = http.createServer((req, res) => {
         player.upgrades.speed = Math.max(player.upgrades.speed || player.upgrades.stamina || 1, Number(data.upgrades.speed) || 1);
         player.upgrades.keeper = Math.max(player.upgrades.keeper || 1, Number(data.upgrades.keeper) || 1);
       }
+      if (!player.quests || typeof player.quests !== 'object') {
+        player.quests = { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} };
+      } else {
+        if (!player.quests.dailyKey) player.quests.dailyKey = currentQuestDayKey();
+        if (!player.quests.weeklyKey) player.quests.weeklyKey = currentQuestWeekKey();
+      }
       player.level = currentLevelForXp(player.xp);
       player.updatedAt = Date.now();
+      invalidateLeaderboardCache();
       persistState();
 
       return sendJson(res, 200, {
@@ -3784,6 +3856,7 @@ const server = http.createServer((req, res) => {
         selectedTeam: player.selectedTeam,
         teamChosen: Boolean(player.teamChosen),
         coins: player.coins,
+        stars: player.stars !== undefined ? player.stars : 1500,
         xp: player.xp,
         level: player.level,
         xpProgress: getLevelProgress(player.xp),
@@ -3796,6 +3869,7 @@ const server = http.createServer((req, res) => {
         armedBoost: player.armedBoost || null,
         battlePass: player.battlePass,
         packs: player.packs,
+        quests: player.quests || { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} },
         claimedQuests: player.claimedQuests || [],
         transactions: (player.transactions || []).slice(-30)
       });
@@ -3947,14 +4021,16 @@ const server = http.createServer((req, res) => {
       }
       player.updatedAt = Date.now();
 
+      const isStarCur = (catItem.currency === 'star');
       const ledger = addLedgerEntry(
         player.playerId,
         'purchase',
-        -catItem.price,
+        isStarCur ? 0 : -catItem.price,
         0,
         player.coins,
         'Purchased item: ' + catItem.name,
-        canonicalId
+        canonicalId,
+        isStarCur ? { currency: 'star', starsCost: catItem.price } : null
       );
 
       const resp = {
@@ -3962,6 +4038,7 @@ const server = http.createServer((req, res) => {
         success: true,
         txId: ledger.txId,
         coins: player.coins,
+        stars: player.stars !== undefined ? player.stars : 1500,
         xp: player.xp,
         owned: player.owned,
         unseenItems: player.unseenItems || [],
@@ -3973,8 +4050,8 @@ const server = http.createServer((req, res) => {
 
       if (idempotencyKey) {
         state.idempotencyKeys[idempotencyKey] = resp;
-        persistState();
       }
+      persistState();
 
       return sendJson(res, 200, resp);
     });
@@ -4036,14 +4113,16 @@ const server = http.createServer((req, res) => {
         const isOnline = Boolean(data.onlineMatch || data.matchToken);
         const outcome = meta.outcome === 'win' ? 'win' : meta.outcome === 'draw' ? 'draw' : 'loss';
         const diff = meta.difficulty || 'normal';
-        const goals = Number(meta.goals || (meta.stats && meta.stats.humanGoals) || 0);
+        const goalsRaw = Number(meta.goals || (meta.mode === 'footy' && meta.stats && meta.stats.humanGoals) || 0);
+        const basketsRaw = Number(meta.baskets || meta.points || (meta.mode === 'hoops' && meta.stats && meta.stats.humanGoals) || (meta.mode === 'hoops' ? goalsRaw : 0));
+        const goals = meta.mode === 'hoops' ? basketsRaw : goalsRaw;
         const tackles = Number(meta.tackles || (meta.stats && meta.stats.humanTackles) || 0);
 
         // Solo & Competitive Economy Rule:
         // Reward both Solo AI matches and verified PvP matches fairly with difficulty & skill scaling.
         const diffMul = diff === 'easy' ? 0.8 : diff === 'hard' ? 1.35 : 1.0;
-        const safeGoals = Math.min(25, Math.max(0, Math.floor(goals)));
-        const safeTackles = Math.min(15, Math.max(0, Math.floor(tackles)));
+        const safeGoals = Math.min(80, Math.max(0, Math.floor(goals)));
+        const safeTackles = Math.min(20, Math.max(0, Math.floor(tackles)));
         const baseCoins = outcome === 'win' ? 60 : outcome === 'draw' ? 30 : 15;
         const scoringBonus = meta.mode === 'footy' ? Math.min(8, safeGoals) * 10 : Math.min(40, safeGoals * 2);
         const skillBonus = Math.min(30, safeTackles * 3);
@@ -4057,7 +4136,13 @@ const server = http.createServer((req, res) => {
         const prevLevel = currentLevelForXp(player.xp);
         player.coins += coinsEarned;
         player.xp += xpEarned;
-        player.level = currentLevelForXp(player.xp);
+        if (!player.quests || typeof player.quests !== 'object') {
+        player.quests = { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} };
+      } else {
+        if (!player.quests.dailyKey) player.quests.dailyKey = currentQuestDayKey();
+        if (!player.quests.weeklyKey) player.quests.weeklyKey = currentQuestWeekKey();
+      }
+      player.level = currentLevelForXp(player.xp);
         const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
         if (levelBonusCoins > 0) player.coins += levelBonusCoins;
         if (!player.stats) player.stats = {};
@@ -4079,14 +4164,28 @@ const server = http.createServer((req, res) => {
         } else {
           player.stats.losses = (player.stats.losses || 0) + 1;
         }
-        if (meta.mode === 'footy') player.stats.goals = (player.stats.goals || 0) + goals;
-        else if (meta.mode === 'hoops') player.stats.baskets = (player.stats.baskets || 0) + goals;
-        player.stats.tackles = (player.stats.tackles || 0) + tackles;
+        if (meta.mode === 'footy') player.stats.goals = (player.stats.goals || 0) + safeGoals;
+        else if (meta.mode === 'hoops') player.stats.baskets = (player.stats.baskets || 0) + safeGoals;
+        if (meta.threes) player.stats.threes = (player.stats.threes || 0) + Number(meta.threes || 0);
+        if (meta.dunks) player.stats.dunks = (player.stats.dunks || 0) + Number(meta.dunks || 0);
+        player.stats.tackles = (player.stats.tackles || 0) + safeTackles;
+        if (meta.quests && typeof meta.quests === 'object') {
+          if (!player.quests) player.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+          if (meta.quests.dailyKey) player.quests.dailyKey = String(meta.quests.dailyKey);
+          if (meta.quests.weeklyKey) player.quests.weeklyKey = String(meta.quests.weeklyKey);
+          if (meta.quests.progress && typeof meta.quests.progress === 'object') {
+            if (!player.quests.progress) player.quests.progress = {};
+            Object.keys(meta.quests.progress).forEach(qk => {
+              player.quests.progress[qk] = Math.max(Number(player.quests.progress[qk] || 0), Number(meta.quests.progress[qk]) || 0);
+            });
+          }
+        }
         if (!player.selectedCharacter && (meta.mode === 'footy' || meta.mode === 'hoops')) {
           player.selectedCharacter = meta.mode;
         }
         player.rewardedMatches.push(matchId);
         player.updatedAt = Date.now();
+        invalidateLeaderboardCache();
 
         const ledger = addLedgerEntry(
           player.playerId,
@@ -4238,11 +4337,26 @@ const server = http.createServer((req, res) => {
         const prevLevel = currentLevelForXp(player.xp);
         player.coins += qDef.coins;
         player.xp += qDef.xp;
-        player.level = currentLevelForXp(player.xp);
+        if (!player.quests || typeof player.quests !== 'object') {
+        player.quests = { dailyKey: currentQuestDayKey(), weeklyKey: currentQuestWeekKey(), progress: {}, claimed: {}, verification: {} };
+      } else {
+        if (!player.quests.dailyKey) player.quests.dailyKey = currentQuestDayKey();
+        if (!player.quests.weeklyKey) player.quests.weeklyKey = currentQuestWeekKey();
+      }
+      player.level = currentLevelForXp(player.xp);
         const levelBonusCoins = player.level > prevLevel ? (50 * player.level * (player.level - prevLevel)) : 0;
         if (levelBonusCoins > 0) player.coins += levelBonusCoins;
+        if (qDef.pack) {
+          if (!player.packs) player.packs = { free: {}, paid: {} };
+          if (!player.packs.free) player.packs.free = {};
+          player.packs.free[qDef.pack] = (player.packs.free[qDef.pack] || 0) + 1;
+        }
+        if (!player.quests) player.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+        if (!player.quests.claimed) player.quests.claimed = {};
+        player.quests.claimed[baseQuestId] = true;
         player.claimedQuests.push(questId);
         player.updatedAt = Date.now();
+        invalidateLeaderboardCache();
 
         const ledger = addLedgerEntry(
           player.playerId,
@@ -4251,7 +4365,8 @@ const server = http.createServer((req, res) => {
           qDef.xp,
           player.coins,
           'Quest reward: ' + questId,
-          questId
+          questId,
+          qDef.pack ? { packAwarded: qDef.pack } : null
         );
 
         const resp = {
@@ -4266,6 +4381,10 @@ const server = http.createServer((req, res) => {
           levelBonusCoins,
           coinsEarned: qDef.coins,
           xpEarned: qDef.xp,
+          packs: player.packs,
+          packAwarded: qDef.pack || null,
+          quests: player.quests,
+          claimedQuests: player.claimedQuests,
           questId
         };
 

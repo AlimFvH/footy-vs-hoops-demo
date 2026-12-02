@@ -2846,6 +2846,7 @@
     app.store.update(function (storeData) {
       if (res.playerId) storeData.playerId = res.playerId;
       if (res.coins !== undefined) storeData.coins = Number(res.coins);
+      if (res.stars !== undefined) storeData.stars = Number(res.stars);
       storeData.xp = nextXp;
       storeData.level = nextLvl;
       if (!storeData.profile) storeData.profile = {};
@@ -2853,7 +2854,20 @@
       if (res.upgrades && typeof res.upgrades === 'object') {
         storeData.upgrades = Object.assign({ power: 1, stamina: 1, keeper: 1, speed: 1 }, storeData.upgrades || {}, res.upgrades);
       }
+      if (res.stats && typeof res.stats === 'object') {
+        storeData.stats = Object.assign({}, storeData.stats || {}, res.stats);
+      }
       if (res.packs) storeData.packs = res.packs;
+      if (res.quests && typeof res.quests === 'object') {
+        if (!storeData.quests) storeData.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+        if (res.quests.claimed) storeData.quests.claimed = Object.assign({}, storeData.quests.claimed || {}, res.quests.claimed);
+        if (res.quests.progress) {
+          if (!storeData.quests.progress) storeData.quests.progress = {};
+          Object.keys(res.quests.progress).forEach(function (qk) {
+            storeData.quests.progress[qk] = Math.max(Number(storeData.quests.progress[qk] || 0), Number(res.quests.progress[qk]) || 0);
+          });
+        }
+      }
       if (Array.isArray(res.claimedQuests)) {
         var merged = Array.isArray(storeData.claimedQuests) ? storeData.claimedQuests.slice() : [];
         res.claimedQuests.forEach(function (qid) {
@@ -2897,6 +2911,7 @@
       upgrades: d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 },
       photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl) || null,
       telegramUser: d.telegramUser || null,
+      quests: d.quests || null,
       claimedQuests: currentClaimed,
       isPremium: Boolean(d.battlePass && d.battlePass.isPremium)
     }).then(function (res) {
@@ -2905,6 +2920,7 @@
           app.store.update(function (storeData) {
             storeData.playerId = res.playerId;
             storeData.coins = res.coins;
+            if (res.stars !== undefined) storeData.stars = res.stars;
             storeData.xp = res.xp;
             var srvLvl = Math.max(Number(res.level || 1), getLevelInfo(res.xp || 0).level);
             storeData.level = srvLvl;
@@ -2917,6 +2933,24 @@
             if (res.stats) storeData.stats = Object.assign({}, storeData.stats || {}, res.stats);
             if (res.battlePass) storeData.battlePass = res.battlePass;
             if (res.packs) storeData.packs = res.packs;
+            if (res.quests && typeof res.quests === 'object') {
+              if (!storeData.quests) storeData.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+              if (res.quests.dailyKey && (!storeData.quests.dailyKey || storeData.quests.dailyKey === res.quests.dailyKey)) {
+                storeData.quests.dailyKey = res.quests.dailyKey;
+              }
+              if (res.quests.weeklyKey && (!storeData.quests.weeklyKey || storeData.quests.weeklyKey === res.quests.weeklyKey)) {
+                storeData.quests.weeklyKey = res.quests.weeklyKey;
+              }
+              if (res.quests.progress && typeof res.quests.progress === 'object') {
+                if (!storeData.quests.progress) storeData.quests.progress = {};
+                Object.keys(res.quests.progress).forEach(function (qk) {
+                  storeData.quests.progress[qk] = Math.max(Number(storeData.quests.progress[qk] || 0), Number(res.quests.progress[qk]) || 0);
+                });
+              }
+              if (res.quests.claimed && typeof res.quests.claimed === 'object') {
+                storeData.quests.claimed = Object.assign({}, storeData.quests.claimed || {}, res.quests.claimed);
+              }
+            }
             if (Array.isArray(res.claimedQuests)) {
               if (!Array.isArray(storeData.claimedQuests) || storeData.claimedQuests.length === 0) {
                 storeData.claimedQuests = res.claimedQuests;
@@ -3872,10 +3906,10 @@
     var itemsCol = document.createElement('div');
     itemsCol.className = 'list';
 
-    // Slot Category Tabs (Football or Basketball kits based on team — ball skins disabled)
+    // Slot Category Tabs: Kits, Balls (both sports!), Stars Kits & Mystery Packs
     var isFooty = (curChar === 'footy');
-    if (curSlot === 'balls' || curSlot === 'balls_footy' || curSlot === 'balls_hoops') curSlot = 'skins';
-    var validSlots = ['skins', 'stars'];
+    if (curSlot === 'balls_footy' || curSlot === 'balls_hoops') curSlot = 'balls';
+    var validSlots = ['skins', 'balls', 'stars', 'packs'];
     if (validSlots.indexOf(curSlot) === -1) curSlot = 'skins';
     var slotSeg = document.createElement('div');
     slotSeg.className = 'seg fvh-wardrobe-seg';
@@ -3885,7 +3919,9 @@
       slotSeg.innerHTML = '';
       var slots = [
         { id: 'skins', icon: 'cat_skins', label: (isFooty ? (lang === 'ru' ? 'Формы' : 'Kits') : (lang === 'ru' ? 'Майки' : 'Tanks')) },
-        { id: 'stars', icon: 'star', label: (lang === 'ru' ? 'За Звёзды' : 'For Stars') }
+        { id: 'balls', icon: (isFooty ? 'nav_home_footy' : 'nav_home_hoops'), label: (lang === 'ru' ? 'Мячи' : 'Balls') },
+        { id: 'stars', icon: 'star', label: (lang === 'ru' ? 'За Звёзды' : 'For Stars') },
+        { id: 'packs', icon: 'cat_packs', label: (lang === 'ru' ? 'Паки' : 'Packs') }
       ];
       slots.forEach(function (s) {
         var sb = document.createElement('button');
@@ -3986,21 +4022,24 @@
         var unseenItems = (app.store && app.store.data && app.store.data.unseenItems) || [];
 
         var matching = baseCatalog.filter(function (it) {
-          if (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_')) return false;
+          var isBallItem = (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_'));
           if (curSlot === 'skins') {
-            if (it.category !== 'skins' || it.currency === 'star') return false;
+            if (isBallItem || it.category !== 'skins' || it.currency === 'star') return false;
+            if (isFooty && it.mode !== 'footy') return false;
+            if (!isFooty && it.mode !== 'hoops') return false;
+          } else if (curSlot === 'balls') {
+            if (!isBallItem) return false;
           } else if (curSlot === 'stars') {
             if (it.category !== 'stars' && it.currency !== 'star') return false;
+            if (isFooty && it.mode !== 'footy') return false;
+            if (!isFooty && it.mode !== 'hoops') return false;
           } else {
             return false;
           }
           if (curRarity !== 'all' && it.rarity !== curRarity) return false;
-          if (isFooty && it.mode !== 'footy') return false;
-          if (!isFooty && it.mode !== 'hoops') return false;
 
           var isOwned = isItemOwnedInList(owned, it.id) || Boolean(it.isDefault) ||
-            (isFooty && (it.id === 'footy_classic' || it.id === 'footy_2_white' || it.id === 'ball_classic')) ||
-            (!isFooty && (it.id === 'hoops_classic' || it.id === 'hoops_2_chicago' || it.id === 'ball_hoops_classic'));
+            (it.id === 'footy_classic' || it.id === 'hoops_classic' || it.id === 'ball_classic' || it.id === 'ball_footy_classic' || it.id === 'ball_hoops_classic' || it.id === 'ball_hoops_street');
           return isOwned;
         });
 
@@ -4050,11 +4089,13 @@
         // Single authoritative equipped ID for the currently displayed tab & athlete
         var slotCategoryForMatch = (curSlot === 'balls') ? 'balls' : 'skins';
         var expectedEqCanonId = resolveEquippedItemId(eq, slotCategoryForMatch, curChar);
+        var expectedFootyBallEq = resolveEquippedItemId(eq, 'balls', 'footy');
+        var expectedHoopsBallEq = resolveEquippedItemId(eq, 'balls', 'hoops');
 
         // Auto-select currently equipped item or first item if none selected
         if (!selectedItem || matching.every(function (m) { return canonItemId(m.id) !== canonItemId(selectedItem.id); })) {
           selectedItem = matching.find(function (it) {
-            return canonItemId(it.id) === expectedEqCanonId;
+            return canonItemId(it.id) === (curSlot === 'balls' ? (it.mode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId);
           }) || matching[0] || null;
         }
 
@@ -4062,6 +4103,7 @@
         previewNavRow.innerHTML = '';
         if (selectedItem) {
           var isBallSel = (selectedItem.category === 'balls' || selectedItem.category === 'balls_footy' || selectedItem.category === 'balls_hoops' || String(selectedItem.id).startsWith('ball_'));
+          var selBallMode = (selectedItem.mode === 'hoops' || String(selectedItem.id).includes('hoops')) ? 'hoops' : 'footy';
           if (!isBallSel) {
             updateWardrobeAvatar(curChar, selectedItem.id);
           } else {
@@ -4100,8 +4142,9 @@
             previewNavRow.appendChild(counterSpan);
             previewNavRow.appendChild(nextBtn);
           }
-          var selSlotKey = isBallSel ? ('ball.' + curChar) : ('skin.' + curChar);
-          var isSelEquipped = canonItemId(selectedItem.id) === expectedEqCanonId;
+          var selSlotKey = isBallSel ? ('ball.' + selBallMode) : ('skin.' + curChar);
+          var selEqTarget = isBallSel ? (selBallMode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId;
+          var isSelEquipped = canonItemId(selectedItem.id) === selEqTarget;
           var selLocalizedName = trItem(selectedItem.name);
 
           selectBtn.style.display = 'block';
@@ -4113,7 +4156,7 @@
           } else {
             selectBtn.className = 'btn primary block';
             selectBtn.disabled = false;
-            selectBtn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg(isBallSel ? (isFooty ? 'nav_home_footy' : 'nav_home_hoops') : 'jersey', 16) + ' <span>' + tr('equipAction') + ': ' + selLocalizedName + '</span></span>';
+            selectBtn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg(isBallSel ? (selBallMode === 'hoops' ? 'nav_home_hoops' : 'nav_home_footy') : 'jersey', 16) + ' <span>' + tr('equipAction') + ': ' + selLocalizedName + '</span></span>';
             selectBtn.onclick = function () {
               app.audio.play('click');
               doEquip(selectedItem, selSlotKey, selLocalizedName);
@@ -4127,22 +4170,23 @@
           var pid = getAppPlayerId(app);
           var cId = canonItemId(itemToEquip.id);
           var isBallItem = (itemToEquip.category === 'balls' || itemToEquip.category === 'balls_footy' || itemToEquip.category === 'balls_hoops' || String(cId).startsWith('ball_'));
-          var canonicalSlot = isBallItem ? ('ball.' + curChar) : ('skin.' + curChar);
+          var ballMode = (itemToEquip.mode === 'hoops' || String(cId).includes('hoops')) ? 'hoops' : 'footy';
+          var canonicalSlot = isBallItem ? ('ball.' + ballMode) : ('skin.' + curChar);
 
-          // Optimistic atomic update so only ONE item is ever marked equipped
+          // Optimistic atomic update so only ONE item per mode is ever marked equipped
           app.store.update(function (d) {
             if (!d.equipped) d.equipped = {};
             d.equipped[canonicalSlot] = cId;
             if (isBallItem) {
-              d.equipped['ball.' + curChar] = cId;
-              d.equipped.ball = cId;
+              d.equipped['ball.' + ballMode] = cId;
+              if (ballMode === curChar) d.equipped.ball = cId;
             } else {
               d.equipped['skin.' + curChar] = cId;
               d.equipped.skin = cId;
             }
           });
           if (app.store && typeof app.store.flush === 'function') app.store.flush();
-          app.audio.play('claim');
+          app.audio.play('equip');
           showToast(tr('equippedState') + ': ' + localizedName);
           selectedItem = itemToEquip;
           updateView();
@@ -4158,7 +4202,7 @@
                 d.equipped = Object.assign({}, d.equipped || {}, res.equipped);
                 d.equipped[canonicalSlot] = cId;
                 if (!isBallItem) d.equipped.skin = cId;
-                else d.equipped.ball = cId;
+                else if (ballMode === curChar) d.equipped.ball = cId;
               });
             }
           });
@@ -4166,9 +4210,11 @@
 
         matching.forEach(function (item) {
           var isBallCard = (item.category === 'balls' || item.category === 'balls_footy' || item.category === 'balls_hoops' || String(item.id).startsWith('ball_'));
-          var activeSlotKey = isBallCard ? ('ball.' + curChar) : ('skin.' + curChar);
+          var cardBallMode = (item.mode === 'hoops' || String(item.id).includes('hoops')) ? 'hoops' : 'footy';
+          var activeSlotKey = isBallCard ? ('ball.' + cardBallMode) : ('skin.' + curChar);
+          var compareEqId = isBallCard ? (cardBallMode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId;
           // Strict single-ID comparison prevents dual "Надето" badges permanently
-          var isEquipped = (canonItemId(item.id) === expectedEqCanonId);
+          var isEquipped = (canonItemId(item.id) === compareEqId);
           var isSelected = (selectedItem && canonItemId(selectedItem.id) === canonItemId(item.id));
           var isUnseen = unseenItems.some(function (u) { return canonItemId(u) === canonItemId(item.id); });
 
@@ -4299,6 +4345,9 @@
           }
         ];
 
+        var freeClash = (pData.free && pData.free.clash) || 0;
+        var paidClash = (pData.paid && pData.paid.clash) || 0;
+        var totalClash = freeClash + paidClash;
         var universalPacks = [
           {
             id: 'clash',
@@ -4308,7 +4357,7 @@
             color: '#facc15',
             cost: 500,
             currency: 'coins',
-            hasTokens: 0,
+            hasTokens: totalClash,
             desc: lang === 'ru' ? 'Космические эксклюзивные мячи (Сверхновая & Квантовый Вихрь) + 250-500 монет!' : 'Cosmic mythic balls (Supernova & Quantum Vortex) + 250-500 coins!'
           },
           // 3 Telegram Stars Packs
@@ -4318,7 +4367,7 @@
             sport: 'all',
             icon: '⭐🎁',
             color: '#38bdf8',
-            starsCost: 50,
+            starsCost: 250,
             currency: 'stars',
             hasTokens: 0,
             desc: tr('packStarsStarterDesc')
@@ -4329,7 +4378,7 @@
             sport: 'all',
             icon: '🌟🎁',
             color: '#c084fc',
-            starsCost: 150,
+            starsCost: 500,
             currency: 'stars',
             hasTokens: 0,
             desc: tr('packStarsChampionDesc')
@@ -4340,7 +4389,7 @@
             sport: 'all',
             icon: '👑🎁',
             color: '#fde047',
-            starsCost: 350,
+            starsCost: 750,
             currency: 'stars',
             hasTokens: 0,
             desc: tr('packStarsLegendDesc')
@@ -4553,21 +4602,24 @@
             };
 
             modal.querySelector('.fvh-pack-equip-now-btn').onclick = function () {
-              app.audio.play('claim');
+              app.audio.play('equip');
               var curChar = (app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
-              var sKey = it.category === 'skins' ? ('skin.' + curChar) : (it.category === 'balls_footy' ? 'ball.footy' : 'ball.hoops');
+              var itemSport = (it.mode === 'hoops' || it.category === 'balls_hoops' || String(it.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
+              var isSkinItem = (it.category === 'skins' || it.category === 'stars');
+              var sKey = isSkinItem ? ('skin.' + (it.mode || curChar)) : ('ball.' + itemSport);
               safeEconomyApi('/api/economy/equip', { playerId: pid, slot: sKey, itemId: it.id }).then(function () {
                 app.store.update(function (d) {
                   if (!d.equipped) d.equipped = {};
                   d.equipped[sKey] = it.id;
-                  if (it.category === 'skins') {
+                  if (isSkinItem) {
                     d.equipped.skin = it.id;
-                    d.equipped['skin.' + curChar] = it.id;
+                    d.equipped['skin.' + (it.mode || curChar)] = it.id;
                   } else {
                     d.equipped.ball = it.id;
-                    d.equipped['ball.' + curChar] = it.id;
+                    d.equipped['ball.' + itemSport] = it.id;
                   }
                 });
+                updateLiveTopbarElements(app);
                 showToast(tr('equippedState') + ': ' + localizedItemName);
                 overlay.remove();
                 if (onComplete) onComplete();
@@ -5059,12 +5111,29 @@
           card.appendChild(alertBox);
 
           var actBox = topRow.querySelector('.fvh-task-actions');
-          var st = window.__fvhSocialTaskStates[task.id] || { opened: false, verified: false };
+          var savedVerif = (app.store && app.store.data && app.store.data.quests && app.store.data.quests.verification && app.store.data.quests.verification[task.id]) || null;
+          var memSt = window.__fvhSocialTaskStates[task.id] || null;
+          var st = {
+            opened: Boolean((savedVerif && savedVerif.opened) || (memSt && memSt.opened)),
+            verified: Boolean((savedVerif && savedVerif.verified) || (memSt && memSt.verified))
+          };
+          window.__fvhSocialTaskStates[task.id] = st;
+
+          function persistTaskState() {
+            window.__fvhSocialTaskStates[task.id] = st;
+            if (app.store && typeof app.store.update === 'function') {
+              app.store.update(function (d) {
+                if (!d.quests) d.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+                if (!d.quests.verification) d.quests.verification = {};
+                d.quests.verification[task.id] = { opened: !!st.opened, verified: !!st.verified };
+              });
+            }
+          }
 
           function openDestination() {
             app.audio.play('click');
             st.opened = true;
-            window.__fvhSocialTaskStates[task.id] = st;
+            persistTaskState();
             if (task.id === 'q_sub_tg') window.__fvhTgOpened = true;
             if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink && (task.isTelegramChannel || task.isTelegramChat)) {
               window.Telegram.WebApp.openTelegramLink(task.url);
@@ -5114,7 +5183,7 @@
             .then(function (res) {
               if (res && res.ok && res.verified) {
                 st.verified = true;
-                window.__fvhSocialTaskStates[task.id] = st;
+                persistTaskState();
                 if (task.id === 'q_sub_tg') window.__fvhTgVerified = true;
                 if (res.claimed) {
                   app.store.update(function (d) {
@@ -5186,7 +5255,7 @@
           function confirmExternalTask() {
             app.audio.play('claim');
             st.verified = true;
-            window.__fvhSocialTaskStates[task.id] = st;
+            persistTaskState();
             showToast((lang === 'ru') ? '✓ Подписка подтверждена! Заберите награду.' : '✓ Subscription confirmed! Claim your reward.');
             renderCardActions();
           }
@@ -5364,8 +5433,9 @@
       if (qMod && typeof qMod.rollPeriods === 'function') {
         qMod.rollPeriods(saveData, now);
       }
-      var dailyKey = saveData.quests.dailyKey || (now.toISOString().slice(0, 10));
-      var weeklyKey = saveData.quests.weeklyKey || 'week';
+      var localDayFallback = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      var dailyKey = saveData.quests.dailyKey || ((qMod && typeof qMod.dayKey === 'function') ? qMod.dayKey(now) : localDayFallback);
+      var weeklyKey = saveData.quests.weeklyKey || ((qMod && typeof qMod.weekKey === 'function') ? qMod.weekKey(now) : 'week');
       var dailyQuests = (qMod && typeof qMod.activeDaily === 'function')
         ? qMod.activeDaily(now)
         : [
@@ -5490,6 +5560,11 @@
                   if (!res || !res.ok) {
                     d.coins = (d.coins || 0) + (q.coins || 0);
                     d.xp = (d.xp || 0) + (q.xp || 0);
+                    if (q.pack) {
+                      if (!d.packs) d.packs = { free: { footy: 0, hoops: 0, clash: 0 } };
+                      if (!d.packs.free) d.packs.free = { footy: 0, hoops: 0, clash: 0 };
+                      d.packs.free[q.pack] = (d.packs.free[q.pack] || 0) + 1;
+                    }
                     var li = getLevelInfo(d.xp);
                     d.level = Math.max(Number(d.level || 1), li.level);
                     if (!d.profile) d.profile = {};
@@ -5502,7 +5577,8 @@
                   updateLiveTopbarElements(app);
                 }
                 if (app.audio) app.audio.play('claim');
-                showToast(isRu ? ('🎁 Получено +' + q.coins + ' FvH и +' + q.xp + ' XP!') : ('🎁 Claimed +' + q.coins + ' FvH & +' + q.xp + ' XP!'));
+                var packBonusNote = q.pack ? (isRu ? ' + 🎁 1 Набор!' : ' + 🎁 1 Pack!') : '';
+                showToast(isRu ? ('🎁 Получено +' + q.coins + ' FvH и +' + q.xp + ' XP' + packBonusNote) : ('🎁 Claimed +' + q.coins + ' FvH & +' + q.xp + ' XP' + packBonusNote));
                 renderGameplayTab();
               });
             };
@@ -5799,8 +5875,12 @@
     var curChar = (app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
     var shopSport = curChar; // Active sport filter in the shop: 'footy' or 'hoops'
     var curCategory = initialCategory || 'skins';
-    if (curCategory === 'all' || curCategory === 'stadiums' || curCategory === 'packs' || curCategory === 'balls' || curCategory === 'balls_footy' || curCategory === 'balls_hoops') {
+    if (curCategory === 'all' || curCategory === 'stadiums') {
       curCategory = 'skins';
+    } else if (curCategory === 'packs') {
+      curCategory = 'bundles';
+    } else if (curCategory === 'balls_footy' || curCategory === 'balls_hoops') {
+      curCategory = 'balls';
     }
     var isPurchasing = false; // Debounce flag to prevent duplicate purchases
 
@@ -5852,9 +5932,11 @@
 
     function renderCategoryTabs() {
       catSeg.innerHTML = '';
+      var isRuShop = (getActiveLang() === 'ru');
       var categories = [
-        { id: 'skins', icon: 'cat_skins', label: (shopSport === 'footy' ? (getActiveLang() === 'ru' ? 'Формы' : 'Jerseys') : (getActiveLang() === 'ru' ? 'Майки' : 'Tanks')) },
-        { id: 'stars', icon: 'star', label: (getActiveLang() === 'ru' ? 'За Звёзды' : 'For Stars') },
+        { id: 'skins', icon: 'cat_skins', label: (shopSport === 'footy' ? (isRuShop ? 'Формы' : 'Jerseys') : (isRuShop ? 'Майки' : 'Tanks')) },
+        { id: 'balls', icon: (shopSport === 'footy' ? 'nav_home_footy' : 'nav_home_hoops'), label: (isRuShop ? 'Мячи' : 'Balls') },
+        { id: 'stars', icon: 'star', label: (isRuShop ? 'За Звёзды' : 'For Stars') },
         { id: 'bundles', icon: 'cat_packs', label: tr('catBundles') },
         { id: 'coins', icon: 'coin', label: tr('catCoins') }
       ];
@@ -5870,7 +5952,7 @@
           catSeg.querySelectorAll('button').forEach(function (b) { b.className = ''; });
           btn.className = 'on';
           if (shopFilterCtrl) {
-            shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'stars');
+            shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'balls' || curCategory === 'stars');
           }
           app.audio.play('click');
           renderShop();
@@ -5888,7 +5970,7 @@
     renderCategoryTabs();
     body.appendChild(catSeg);
     body.appendChild(shopFilterCtrl.el);
-    shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'stars');
+    shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'balls' || curCategory === 'stars');
 
     // Product Catalogue Grid
     var catalogueGrid = document.createElement('div');
@@ -5900,21 +5982,25 @@
 
     function updateWalletUI() {
       var coins = (app.store && app.store.data && app.store.data.coins) || 0;
+      var stars = (app.store && app.store.data && app.store.data.stars) || 0;
       walletBox.innerHTML =
         '<div style="display:flex;align-items:center;gap:6px;">' +
         '  <button class="fvh-wallet-pill gold" style="cursor:pointer;" title="' + tr('catCoins') + '">' +
         getFvhCoinSvg('inline') + ' <span>' + coins.toLocaleString() + '</span>' +
         '  </button>' +
+        (stars > 0 ? ('<span class="fvh-wallet-pill star">⭐ ' + stars.toLocaleString() + '</span>') : '') +
         '</div>';
       var btn = walletBox.querySelector('.fvh-wallet-pill.gold');
       if (btn) {
         btn.onclick = function () {
           curCategory = 'coins';
           renderCategoryTabs();
+          if (shopFilterCtrl) shopFilterCtrl.setVisible(false);
           app.audio.play('click');
           renderShop();
         };
       }
+      updateLiveTopbarElements(app);
     }
 
     // Modal Item Inspector with Interactive 3D Kit Try-On Preview
@@ -5926,20 +6012,22 @@
 
       var owned = (app.store && app.store.data && app.store.data.owned) || [];
       var isBallModal = (item.category === 'balls' || item.category === 'balls_footy' || item.category === 'balls_hoops' || String(item.id).startsWith('ball_'));
+      var ballSport = (item.category === 'balls_hoops' || item.mode === 'hoops' || String(item.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
+      var targetHero = (item.mode === 'hoops' || String(item.id).includes('hoops')) ? 'hoops' : ((item.mode === 'footy' || String(item.id).includes('footy')) ? 'footy' : curChar);
       var curEquipped = (app.store && app.store.data && app.store.data.equipped) || {};
-      var expectedModalEq = resolveEquippedItemId(curEquipped, isBallModal ? 'balls' : 'skins', curChar);
+      var expectedModalEq = isBallModal ? resolveEquippedItemId(curEquipped, 'balls', ballSport) : resolveEquippedItemId(curEquipped, 'skins', targetHero);
       var isEquipped = (canonItemId(item.id) === expectedModalEq);
-      var isOwned = (isItemOwnedInList(owned, item.id) || Boolean(item.isDefault) || (curChar === 'hoops' && item.id === 'skin_solar') || (curChar === 'footy' && item.id === 'skin_rookie'));
+      var isOwned = (isItemOwnedInList(owned, item.id) || Boolean(item.isDefault));
       var rarKey = item.rarity || 'common';
       var localizedRarity = tr('rarity_' + rarKey) || rarKey.toUpperCase();
       var localizedItemName = trItem(item.name);
       var isStarItem = (item.currency === 'star' || item.category === 'stars');
       var isSkinModal = !isBallModal && (item.category === 'skins' || item.category === 'stars' || String(item.id).startsWith('footy_') || String(item.id).startsWith('hoops_') || String(item.id).startsWith('skin_'));
-      var targetHero = (item.mode === 'hoops' || String(item.id).includes('hoops')) ? 'hoops' : ((item.mode === 'footy' || String(item.id).includes('footy')) ? 'footy' : curChar);
       var lang = getActiveLang();
 
       var categoryLabel = '';
       if (isStarItem) categoryLabel = (lang === 'ru' ? 'Эксклюзив Telegram Stars' : 'Telegram Stars Exclusive');
+      else if (isBallModal) categoryLabel = (ballSport === 'footy' ? (lang === 'ru' ? 'Футбольный мяч ⚽' : 'Football ⚽') : (lang === 'ru' ? 'Баскетбольный мяч 🏀' : 'Basketball 🏀'));
       else if (item.category === 'skins') categoryLabel = tr('catSkins');
       else categoryLabel = tr('storeSub');
 
@@ -5992,14 +6080,15 @@
         equipNowBtn.onclick = function () {
           var pid = getAppPlayerId(app);
           var cId = canonItemId(item.id);
-          var canonicalSlot = 'skin.' + targetHero;
+          var canonicalSlot = isBallModal ? ('ball.' + ballSport) : ('skin.' + targetHero);
           app.store.update(function (d) {
             if (!d.equipped) d.equipped = {};
             d.equipped[canonicalSlot] = cId;
-            d.equipped.skin = cId;
+            d.equipped[isBallModal ? 'ball' : 'skin'] = cId;
           });
           if (app.store && typeof app.store.flush === 'function') app.store.flush();
-          app.audio.play('claim');
+          app.audio.play('equip');
+          updateLiveTopbarElements(app);
           showToast(tr('equippedState') + ': ' + localizedItemName);
           safeEconomyApi('/api/economy/equip', { playerId: pid, slot: canonicalSlot, itemId: cId });
           closeInspector();
@@ -6014,8 +6103,8 @@
         openWardrobeBtn.onclick = function () {
           closeInspector();
           app.audio.play('click');
-          var targetSlot = (item.currency === 'star' || item.category === 'stars') ? 'stars' : 'skins';
-          app.go('characters', { char: targetHero, slot: targetSlot });
+          var targetSlot = isBallModal ? 'balls' : ((item.currency === 'star' || item.category === 'stars') ? 'stars' : 'skins');
+          app.go('characters', { char: curChar, slot: targetSlot });
         };
         actionsBox.appendChild(openWardrobeBtn);
       } else if (isStarItem) {
@@ -6067,6 +6156,7 @@
               app.store.update(function (d) {
                 d.coins = res.coins;
                 d.xp = res.xp;
+                if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
                 d.owned = res.owned;
                 if (!d.unseenItems) d.unseenItems = [];
                 if (d.unseenItems.indexOf(item.id) === -1) d.unseenItems.push(item.id);
@@ -6074,7 +6164,8 @@
               if (app.store && typeof app.store.flush === 'function') {
                 app.store.flush();
               }
-              app.audio.play('claim');
+              app.audio.play('buy');
+              updateLiveTopbarElements(app);
               showToast(tr('purchaseSuccess') + ': ' + localizedItemName);
               closeInspector();
               renderShop();
@@ -6297,11 +6388,13 @@
                     app.store.update(function (d) {
                       d.coins = res.coins;
                       d.xp = res.xp;
+                      if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
                       d.owned = res.owned;
                       if (Array.isArray(res.unseenItems)) d.unseenItems = res.unseenItems;
                       if (res.packs) d.packs = res.packs;
                     });
-                    app.audio.play('claim');
+                    app.audio.play('buy');
+                    updateLiveTopbarElements(app);
                     showToast(tr('purchaseSuccess') + ': ' + bundle.name);
                     closeModal();
                     renderShop();
@@ -6436,11 +6529,13 @@
                   app.store.update(function (d) {
                     d.coins = res.coins;
                     d.xp = res.xp;
+                    if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
                     d.owned = res.owned;
                     if (Array.isArray(res.unseenItems)) d.unseenItems = res.unseenItems;
                     if (res.packs) d.packs = res.packs;
                   });
-                  app.audio.play('claim');
+                  app.audio.play('buy');
+                  updateLiveTopbarElements(app);
                   showToast(tr('purchaseSuccess') + ': ' + bundle.name);
                   renderShop();
                 } else {
@@ -6548,6 +6643,78 @@
 
           catalogueGrid.appendChild(sCard);
         });
+
+        // 3. Coin Mystery Packs Section right below Stars Packs
+        var isRuBundles = (getActiveLang() === 'ru');
+        var coinPacksNotice = document.createElement('div');
+        coinPacksNotice.className = 'fvh-shop-bundles-banner';
+        coinPacksNotice.style.gridColumn = '1 / -1';
+        coinPacksNotice.style.background = 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(15,23,42,0.96) 65%, rgba(56,189,248,0.10) 100%)';
+        coinPacksNotice.style.border = '1.5px solid rgba(52,211,153,0.34)';
+        coinPacksNotice.style.borderRadius = '14px';
+        coinPacksNotice.style.padding = '14px 18px';
+        coinPacksNotice.style.margin = '14px 0 8px';
+        coinPacksNotice.innerHTML =
+          '<div style="display:flex;align-items:center;gap:12px;">' +
+          '  <div style="font-size:28px;flex-shrink:0;">🎁</div>' +
+          '  <div>' +
+          '    <div style="font-weight:900;font-size:14px;color:#6ee7b7;letter-spacing:0.5px;">' + (isRuBundles ? 'МИСТЕРИ ПАКИ ЗА FVH COIN' : 'COIN MYSTERY PACKS') + '</div>' +
+          '    <div style="font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.4;">' + (isRuBundles ? 'Открывайте за монеты или подарочные жетоны: редкие формы, мячи и шанс на Мифик!' : 'Open with FvH Coins or free pack tokens: rare kits, balls & Mythic drop chance!') + '</div>' +
+          '  </div>' +
+          '</div>';
+        catalogueGrid.appendChild(coinPacksNotice);
+
+        var freeTokens = (app.store && app.store.data && app.store.data.packs && app.store.data.packs.free) || {};
+        var coinMysteryPacks = [
+          {
+            id: (shopSport === 'footy' ? 'footy' : 'hoops'),
+            name: (shopSport === 'footy' ? (isRuBundles ? 'Набор Нападающего ⚽' : 'Footy Striker Pack ⚽') : (isRuBundles ? 'Набор All-Star 🏀' : 'Hoops All-Star Pack 🏀')),
+            cost: 250,
+            rarity: 'rare',
+            icon: (shopSport === 'footy' ? '⚽🎁' : '🏀🎁'),
+            desc: (isRuBundles ? 'Гарантированная форма или мяч + бонусные FvH Coin!' : 'Guaranteed kit or ball + bonus FvH Coins!')
+          },
+          {
+            id: 'clash',
+            name: (isRuBundles ? 'Мега-Набор Чемпионов ⚡' : 'Ultimate Clash Pack ⚡'),
+            cost: 500,
+            rarity: 'epic',
+            icon: '⚡🎁',
+            desc: (isRuBundles ? 'Повышенный шанс на Легендарную и Эпическую экипировку обоих видов спорта!' : 'Boosted Epic & Legendary drop rate across both sports!')
+          }
+        ];
+
+        coinMysteryPacks.forEach(function (mp) {
+          var tok = Number(freeTokens[mp.id] || 0);
+          var mpCard = document.createElement('div');
+          mpCard.className = 'fvh-catalogue-card fvh-coinpak-card r-' + mp.rarity;
+          mpCard.style.cursor = 'pointer';
+          mpCard.innerHTML =
+            '<div class="fvh-card-head">' +
+            '  <span class="rar ' + mp.rarity + '">' + (tok > 0 ? ('✓ ' + tok + ' ' + (isRuBundles ? 'ЖЕТОН' : 'TOKEN')) : (tr('rarity_' + mp.rarity) || 'PACK')) + '</span>' +
+            '  <span style="font-size:11px;font-weight:900;color:#6ee7b7;">' + (tok > 0 ? (isRuBundles ? 'БЕСПЛАТНО' : 'FREE') : (getFvhCoinSvg('inline') + ' ' + mp.cost)) + '</span>' +
+            '</div>' +
+            '<div class="fvh-card-thumb-wrap" style="height:82px;display:flex;align-items:center;justify-content:center;font-size:44px;">' + mp.icon + '</div>' +
+            '<div class="fvh-card-title">' + mp.name + '</div>' +
+            '<div class="fvh-card-desc" style="margin-bottom:10px;">' + mp.desc + '</div>' +
+            '<div class="fvh-card-action">' +
+            '  <button type="button" class="btn small primary block">' + (tok > 0 ? (isRuBundles ? ('🎁 Открыть (Жетон: ' + tok + ')') : ('🎁 Open (Token: ' + tok + ')')) : (isRuBundles ? ('🎁 Открыть · ' + mp.cost + ' FvH') : ('🎁 Open · ' + mp.cost + ' FvH'))) + '</button>' +
+            '</div>';
+          mpCard.querySelector('button').onclick = function (e) {
+            e.stopPropagation();
+            if (tok <= 0 && ((app.store && app.store.data && app.store.data.coins) || 0) < mp.cost) {
+              app.audio.play('error');
+              showToast(tr('notEnoughCoins'));
+              return;
+            }
+            app.audio.play('click');
+            openPackWithCinematicAnimation(app, mp.id, function () {
+              updateLiveTopbarElements(app);
+              renderShop();
+            });
+          };
+          catalogueGrid.appendChild(mpCard);
+        });
         return;
       }
 
@@ -6558,8 +6725,12 @@
 
       var filtered = baseCatalog.filter(function (it) {
         if (it.packExclusive || it.bundleOnly) return false;
-        if (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_')) return false;
         if (curRarity !== 'all' && it.rarity !== curRarity) return false;
+        var isBallIt = (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_'));
+        if (curCategory === 'balls') {
+          return isBallIt;
+        }
+        if (isBallIt) return false;
         if (curCategory === 'skins') {
           return it.category === 'skins' && it.mode === shopSport;
         }
@@ -6593,21 +6764,31 @@
         return;
       }
 
-      // Sort by rarity: Mythic -> Legendary -> Epic -> Rare -> Common
+      // Sort: active sport first for balls, then Mythic -> Legendary -> Epic -> Rare -> Common
       var rarityOrder = { 'mythic': 5, 'legendary': 4, 'epic': 3, 'rare': 2, 'common': 1 };
-      filtered.sort(function(a, b) {
+      filtered.sort(function (a, b) {
+        if (curCategory === 'balls') {
+          var aPref = (a.mode === shopSport || a.category === ('balls_' + shopSport)) ? 1 : 0;
+          var bPref = (b.mode === shopSport || b.category === ('balls_' + shopSport)) ? 1 : 0;
+          if (aPref !== bPref) return bPref - aPref;
+        }
         var rA = rarityOrder[a.rarity || 'common'] || 1;
         var rB = rarityOrder[b.rarity || 'common'] || 1;
-        return rB - rA;
+        if (rB !== rA) return rB - rA;
+        return Number(a.price || 0) - Number(b.price || 0);
       });
 
       var resolvedSkinEq = resolveEquippedItemId(eq, 'skins', curChar);
-      var resolvedBallEq = resolveEquippedItemId(eq, 'balls', curChar);
+      var resolvedBallEqFooty = resolveEquippedItemId(eq, 'balls', 'footy');
+      var resolvedBallEqHoops = resolveEquippedItemId(eq, 'balls', 'hoops');
 
       filtered.forEach(function (it) {
         var isBallShop = (it.category === 'balls_footy' || it.category === 'balls_hoops' || it.category === 'balls' || String(it.id).startsWith('ball_'));
-        var isOwned = (isItemOwnedInList(owned, it.id) || Boolean(it.isDefault) || (curChar === 'hoops' && it.id === 'skin_solar') || (curChar === 'footy' && it.id === 'skin_rookie'));
-        var isEquipped = isOwned && (canonItemId(it.id) === (isBallShop ? resolvedBallEq : resolvedSkinEq));
+        var ballSport = (it.category === 'balls_hoops' || it.mode === 'hoops' || String(it.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
+        var itemTargetHero = it.mode === 'hoops' ? 'hoops' : (it.mode === 'footy' ? 'footy' : curChar);
+        var isOwned = (isItemOwnedInList(owned, it.id) || Boolean(it.isDefault));
+        var activeBallEq = (ballSport === 'hoops') ? resolvedBallEqHoops : resolvedBallEqFooty;
+        var isEquipped = isOwned && (canonItemId(it.id) === (isBallShop ? activeBallEq : resolvedSkinEq));
 
         var card = document.createElement('div');
         var rarKey = it.rarity || 'common';
@@ -6616,16 +6797,16 @@
         var localizedRarity = tr('rarity_' + rarKey) || rarKey.toUpperCase();
         var localizedItemName = trItem(it.name);
         var isStarItem = (it.currency === 'star' || it.category === 'stars');
-        var priceDisplayHtml = isOwned ? '' : (isStarItem ? ('⭐ ' + it.price.toLocaleString() + ' Stars') : (getFvhCoinSvg('inline') + ' ' + it.price.toLocaleString() + ' FvH'));
+        var sportTagHtml = isBallShop ? ('<span class="fvh-ball-sport-pill">' + (ballSport === 'footy' ? '⚽' : '🏀') + '</span>') : '';
 
         card.innerHTML =
           '<div class="fvh-card-head" style="display:flex;justify-content:space-between;align-items:center;">' +
           '  <span class="rar ' + rarKey + '">' + localizedRarity + '</span>' +
-          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10.5px;font-weight:700;">' + tr('equippedState') + '</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓ ' + tr('inCollection') + '</span>' : '')) +
+          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10.5px;font-weight:700;">' + tr('equippedState') + '</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓ ' + tr('inCollection') + '</span>' : sportTagHtml)) +
           '</div>' +
           '<div class="fvh-card-thumb-wrap" style="position:relative;height:80px;display:flex;align-items:center;justify-content:center;cursor:pointer;">' +
           renderItemArtwork(it, 'thumb') +
-          '<span class="fvh-card-3d-pill">3D</span>' +
+          (isBallShop ? '' : '<span class="fvh-card-3d-pill">3D</span>') +
           '</div>' +
           '<div class="fvh-card-title" style="font-size:13px;font-weight:700;color:var(--text-pure);margin-bottom:8px;">' + localizedItemName + '</div>' +
           '<div class="fvh-card-action"></div>';
@@ -6638,12 +6819,23 @@
           actionBtn.textContent = tr('equippedState');
         } else if (isOwned) {
           actionBtn.className = 'btn small secondary block';
-          actionBtn.textContent = tr('toWardrobe');
+          actionBtn.textContent = '✓ ' + tr('equipAction');
           actionBtn.onclick = function (e) {
             e.stopPropagation();
-            app.audio.play('click');
-            var targetSlot = (it.category === 'stars' || it.currency === 'star') ? 'stars' : 'skins';
-            app.go('characters', { char: curChar, slot: targetSlot });
+            var pid = getAppPlayerId(app);
+            var cId = canonItemId(it.id);
+            var canonicalSlot = isBallShop ? ('ball.' + ballSport) : ('skin.' + itemTargetHero);
+            app.store.update(function (d) {
+              if (!d.equipped) d.equipped = {};
+              d.equipped[canonicalSlot] = cId;
+              d.equipped[isBallShop ? 'ball' : 'skin'] = cId;
+            });
+            if (app.store && typeof app.store.flush === 'function') app.store.flush();
+            app.audio.play('equip');
+            updateLiveTopbarElements(app);
+            showToast(tr('equippedState') + ': ' + localizedItemName);
+            safeEconomyApi('/api/economy/equip', { playerId: pid, slot: canonicalSlot, itemId: cId });
+            renderShop();
           };
         } else if (isStarItem) {
           actionBtn.className = 'btn small star block';
@@ -6657,7 +6849,7 @@
               starsPrice: it.price,
               coinsAmount: 0,
               onPurchased: function () {
-                app.audio.play('claim');
+                app.audio.play('buy');
                 showToast('⭐ ' + localizedItemName + ' ' + (getActiveLang() === 'ru' ? 'успешно приобретён!' : 'unlocked!'));
                 app.store.update(function (d) {
                   if (!d.owned) d.owned = [];
@@ -6665,6 +6857,8 @@
                   if (d.stars !== undefined && d.stars >= it.price) d.stars -= it.price;
                 });
                 if (app.store && typeof app.store.flush === 'function') app.store.flush();
+                updateLiveTopbarElements(app);
+                syncAuthoritativeEconomy(app);
                 renderShop();
               }
             });
@@ -6693,6 +6887,7 @@
                 app.store.update(function (d) {
                   d.coins = res.coins;
                   d.xp = res.xp;
+                  if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
                   d.owned = res.owned;
                   if (!d.unseenItems) d.unseenItems = [];
                   if (d.unseenItems.indexOf(it.id) === -1) d.unseenItems.push(it.id);
@@ -6700,7 +6895,8 @@
                 if (app.store && typeof app.store.flush === 'function') {
                   app.store.flush();
                 }
-                app.audio.play('claim');
+                app.audio.play('buy');
+                updateLiveTopbarElements(app);
                 showToast(tr('purchaseSuccess') + ': ' + localizedItemName);
                 renderShop();
               } else {
@@ -6862,74 +7058,46 @@
   function fallbackClientLeaderboard(cat, timeframe, app, cb) {
     var myData = (app && app.store && app.store.data) || {};
     var myStats = myData.stats || {};
-    var myCoins = myData.coins || 0;
-    var myXp = myData.xp || 0;
-    var myChar = myData.selectedCharacter || 'footy';
+    var myCoins = Number(myData.coins || 0);
+    var myXp = Number(myData.xp || 0);
+    var myChar = (myData.selectedTeam === 'hoops' || myData.selectedCharacter === 'hoops') ? 'hoops' : 'footy';
 
     var athletes = [];
 
-    var myName = (myData.profile && myData.profile.nickname) || myData.playerName || 'Alim';
-    var isMyAlim = myName.toLowerCase().includes('alim');
-    var myWins = myStats.wins || 6;
-    var myLosses = myStats.losses || 1;
-    var myTotalM = myWins + myLosses;
-    var myWinRate = myTotalM > 0 ? Math.round((myWins / myTotalM) * 100) : 86;
+    var myName = (myData.profile && myData.profile.nickname) || myData.playerName || 'Athlete';
+    var myWins = Number(myStats.wins || 0);
+    var myLosses = Number(myStats.losses || 0);
+    var myMatches = Number(myStats.matches || (myWins + myLosses));
+    var myTotalM = Math.max(myMatches, myWins + myLosses);
+    var myWinRate = myTotalM > 0 ? Math.round((myWins / myTotalM) * 100) : 0;
 
     var myPhoto = (myData.telegramUser && (myData.telegramUser.photo_url || myData.telegramUser.photoUrl)) || myData.photoUrl || null;
     var myEntry = {
-      id: 'me',
+      id: myData.playerId || 'me',
       name: myName,
       char: myChar,
       club: (myChar === 'footy' ? 'Footy United' : 'Hoops Squad'),
       wins: myWins,
       losses: myLosses,
+      matches: myMatches,
       winRate: myWinRate,
-      goals: myStats.goals || 14,
-      baskets: myStats.baskets || 4,
-      winsByDiff: { easy: 2, normal: 3, hard: 1 },
-      coins: myCoins || 1200,
-      xp: myXp || 450,
+      goals: Number(myStats.goals || 0),
+      baskets: Number(myStats.baskets || 0),
+      winsByDiff: myStats.winsByDiff || { easy: 0, normal: myWins, hard: 0 },
+      coins: myCoins,
+      xp: myXp,
       photoUrl: myPhoto,
       isCurrentUser: true
     };
     athletes.push(myEntry);
 
-    // Always include Brother on opposite team so leaderboard has full competition and podium
-    athletes.push({
-      id: 'brother_hoops',
-      name: 'Brother (Hoops #23)',
-      char: (myChar === 'footy' ? 'hoops' : 'footy'),
-      club: (myChar === 'footy' ? 'Hoops Squad' : 'Footy United'),
-      wins: 5,
-      losses: 1,
-      winRate: 83,
-      goals: 3,
-      baskets: 18,
-      winsByDiff: { easy: 2, normal: 2, hard: 1 },
-      coins: 1100,
-      xp: 420,
-      photoUrl: 'assets/icons/user_basketball.png?v=20261117_clean',
-      isCurrentUser: false
-    });
-
-    if (!isMyAlim) {
-      athletes.push({
-        id: 'alim_footy',
-        name: 'Alim (Footy #10)',
-        char: 'footy',
-        club: 'Footy United',
-        wins: 6,
-        losses: 1,
-        winRate: 86,
-        goals: 14,
-        baskets: 2,
-        winsByDiff: { easy: 2, normal: 3, hard: 1 },
-        coins: 1200,
-        xp: 450,
-        photoUrl: 'assets/icons/user_football.png?v=20261117_clean',
-        isCurrentUser: false
-      });
-    }
+    var fallbackRivals = [
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=16.0.0-pro', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=16.0.0-pro', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=16.0.0-pro', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=16.0.0-pro', isCurrentUser: false }
+    ];
+    fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
     function computeScore(ath, c, tf) {
       var wDiff = ath.winsByDiff || {
@@ -6937,6 +7105,7 @@
         normal: Math.floor((ath.wins || 0) * 0.5),
         hard: Math.floor((ath.wins || 0) * 0.25)
       };
+      var matchPoints = (ath.matches || ((ath.wins || 0) + (ath.losses || 0))) * 10;
       var winPoints = (wDiff.easy || 0) * 15 + (wDiff.normal || 0) * 30 + (wDiff.hard || 0) * 60;
       var goalsPoints = (ath.goals || 0) * 6;
       var basketsPoints = (ath.baskets || 0) * 3;
@@ -6944,40 +7113,40 @@
 
       var raw = 0;
       if (c === 'footy') {
-        raw = (ath.goals || 0) * 10 + Math.round(winPoints * 0.55);
+        raw = (ath.goals || 0) * 10 + Math.round(winPoints * 0.55) + Math.round(matchPoints * 0.5);
       } else if (c === 'hoops') {
-        raw = (ath.baskets || 0) * 5 + Math.round(winPoints * 0.45);
+        raw = (ath.baskets || 0) * 5 + Math.round(winPoints * 0.45) + Math.round(matchPoints * 0.5);
       } else if (c === 'coins') {
         raw = ath.coins || 0;
       } else {
-        // default: overall/season
-        raw = winPoints + goalsPoints + basketsPoints + xpPoints;
+        raw = matchPoints + winPoints + goalsPoints + basketsPoints + xpPoints;
       }
 
       if (tf === 'weekly') {
-        return Math.max(15, Math.round(raw * 0.38));
+        return Math.round(raw * 0.45);
       }
       if (tf === 'alltime') {
-        return Math.round(raw * 1.5);
+        return Math.round(raw * 1.25);
       }
       return raw;
     }
 
-    var filteredAthletes = athletes;
-    if (cat === 'footy') {
-      filteredAthletes = athletes.filter(function (a) { return a.char === 'footy'; });
-    } else if (cat === 'hoops') {
-      filteredAthletes = athletes.filter(function (a) { return a.char === 'hoops'; });
-    }
-
-    var ranked = filteredAthletes.map(function (a) {
-      var score = computeScore(a, cat || 'season', timeframe || 'season');
-      var tier = getRankTier(score);
+    var allScored = athletes.map(function (a) {
+      var sc = computeScore(a, 'season', timeframe || 'season');
+      var catSc = (cat === 'season' || !cat) ? sc : computeScore(a, cat, timeframe || 'season');
+      var tier = getRankTier(catSc);
       return Object.assign({}, a, {
-        score: score,
+        seasonScore: sc,
+        score: catSc,
         tier: tier,
         badge: tier.badge
       });
+    });
+
+    var ranked = allScored.filter(function (a) {
+      if (cat === 'footy') return a.char === 'footy';
+      if (cat === 'hoops') return a.char === 'hoops';
+      return true;
     });
 
     ranked.sort(function (a, b) { return b.score - a.score; });
@@ -6988,7 +7157,7 @@
     if (myIdx !== -1) {
       var higher = myIdx > 0 ? ranked[myIdx - 1] : null;
       playerRankInfo = {
-        id: 'me',
+        id: myEntry.id,
         name: ranked[myIdx].name,
         char: ranked[myIdx].char,
         rank: myIdx + 1,
@@ -7006,12 +7175,12 @@
     var basketballTotal = 0;
     var footyCount = 0;
     var hoopsCount = 0;
-    athletes.forEach(function (a) {
+    allScored.forEach(function (a) {
       if (a.char === 'hoops') {
-        basketballTotal += (a.score || 0);
+        basketballTotal += (a.seasonScore || 0);
         hoopsCount++;
       } else {
-        footballTotal += (a.score || 0);
+        footballTotal += (a.seasonScore || 0);
         footyCount++;
       }
     });
@@ -7234,7 +7403,7 @@
     rulesCard.innerHTML =
       '<span style="font-size:18px;">ℹ️</span>' +
       '<div style="font-size:11.5px;color:var(--text-muted);line-height:1.4;flex:1;">' +
-      (isRu ? '<b style="color:#fff;">Система начисления очков:</b> +20 очков за победу · +10 очков за завершение матча' : '<b style="color:#fff;">Ranking Points:</b> +20 pts for each victory · +10 pts for match completion') +
+      (isRu ? '<b style="color:#fff;">Система начисления очков:</b> +10 за матч · +15/+30/+60 за победу · +6 за гол / +3 за очко' : '<b style="color:#fff;">Ranking Points:</b> +10/match · +15/+30/+60 win · +6/goal · +3/basket pt') +
       ' <span class="fvh-lb-airdrop-link" style="color:#38bdf8;font-weight:800;cursor:pointer;margin-left:4px;">' + (isRu ? '🪙 Топ-100 дают множитель дропа до 3.0x ➔' : '🪙 Top 100 get up to 3.0x Airdrop Boost ➔') + '</span>' +
       '</div>';
 
@@ -9395,14 +9564,17 @@
         leadText = isFootyLead ? '⚽ FOOTY leads!' : '🏀 HOOPS leads!';
       }
       ticker.innerHTML =
-        '<div class="fvh-ticker-left">' +
-        '<span class="footy-dot">●</span> <b>$FOOTY</b> ' + fPct + '%' +
-        '<span class="vs-text">vs</span>' +
-        hPct + '% <b>$HOOPS</b> <span class="hoops-dot">●</span>' +
+        '<div class="fvh-ticker-top">' +
+        '  <div class="fvh-ticker-left">' +
+        '    <span class="footy-dot">●</span> <b>$FOOTY</b> ' + fPct + '%' +
+        '    <span class="vs-text">VS</span>' +
+        '    ' + hPct + '% <b>$HOOPS</b> <span class="hoops-dot">●</span>' +
+        '  </div>' +
+        '  <div class="fvh-ticker-right">' +
+        '    <span>' + leadText + '</span> ➔' +
+        '  </div>' +
         '</div>' +
-        '<div class="fvh-ticker-right">' +
-        '<span>' + leadText + '</span> ➔' +
-        '</div>';
+        '<div class="fvh-war-mini-bar"><i class="fvh-war-mini-footy" style="width:' + fPct + '%;"></i></div>';
     }
 
     renderTickerHtml();
@@ -9718,7 +9890,7 @@
       '<div class="logo-text">FOOTY <span class="dot">VS</span> HOOPS</div>' +
       '</div>' +
       '<div class="fvh-topbar-stats">' +
-      '<button class="fvh-pill gold" id="fvh-btn-coins" title="' + tr('shop') + '">' + getFvhCoinSvg('inline') + ' <span>' + (d.coins || 0).toLocaleString() + '</span></button>' +
+      '<button class="fvh-pill gold" id="fvh-btn-coins" title="' + tr('shop') + '">' + getFvhCoinSvg('inline') + ' <span>' + (d.coins || 0).toLocaleString() + '</span><span class="fvh-coin-plus">+</span></button>' +
       '<button class="fvh-pill icon-only" id="fvh-btn-leaderboard" title="' + tr('leaderboard') + '">' + getUiIconSvg('trophy', 17) + '</button>' +
       '<button class="fvh-pill icon-only" id="fvh-btn-settings" title="' + tr('settings') + '">' + getUiIconSvg('settings', 17) + '</button>' +
       '<button class="fvh-pill fvh-btn-topbar-profile" id="fvh-btn-profile" title="' + tr('profile') + '"><span class="fvh-topbar-avatar-mini">' + getPlayerAvatarHtml({ photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl), character: curChar, extraClass: 'mini-avatar' }) + '</span><span class="fvh-topbar-name-lvl"><span class="fvh-profile-name">' + escapeHtml(shortName) + '</span><span class="fvh-topbar-xp-mini"><i class="fvh-topbar-xp-fill" style="width:' + lvlInfo.pct + '%;"></i></span></span><span class="fvh-profile-lvl">Lv.' + playerLevel + '</span></button>' +
@@ -9761,32 +9933,39 @@
     var footyOvr = ovr;
     var hoopsOvr = ovr;
 
+    var myClubTag = lang === 'ru' ? 'МОЙ КЛУБ' : 'MY CLUB';
+    var rivalClubTag = lang === 'ru' ? 'СОПЕРНИК' : 'RIVAL';
+
     heroCard.innerHTML =
       '<div class="fvh-rivalry-bar-symmetrical fvh-solo-compact-header">' +
       '  <div class="fvh-rival-side footy' + footyActive + '" data-side="footy" title="' + (isFooty ? (lang === 'ru' ? 'Ваш атлет FOOTY' : 'Your FOOTY Athlete') : (lang === 'ru' ? 'Соперник FOOTY' : 'Rival FOOTY')) + '">' +
       '    <div class="fvh-rival-brand">' +
       '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_footy', 16) + '</span>' +
       '      <span class="fvh-rival-name">FOOTY</span>' +
+      '      <span class="fvh-rival-role-tag">' + (isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '    </div>' +
       '  </div>' +
       '  <div class="fvh-rivalry-center-badge">' +
-      '    <span class="fvh-clash-vs">VS</span>' +
+      '    <button type="button" class="fvh-team-switch-btn" title="' + (lang === 'ru' ? 'Война клубов и рейтинг' : 'Club War & Leaderboard') + '">VS ⚔️</button>' +
       '  </div>' +
       '  <div class="fvh-rival-side hoops' + hoopsActive + '" data-side="hoops" title="' + (!isFooty ? (lang === 'ru' ? 'Ваш атлет HOOPS' : 'Your HOOPS Athlete') : (lang === 'ru' ? 'Соперник HOOPS' : 'Rival HOOPS')) + '">' +
       '    <div class="fvh-rival-brand">' +
-      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_hoops', 16) + '</span>' +
+      '      <span class="fvh-rival-role-tag">' + (!isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '      <span class="fvh-rival-name">HOOPS</span>' +
+      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_hoops', 16) + '</span>' +
       '    </div>' +
       '  </div>' +
       '</div>' +
       '<div class="solo-avatar-box" style="width:100%;height:clamp(225px, 32vh, 285px);display:flex;align-items:center;justify-content:center;position:relative;margin:2px 0;">' +
+      '  <div class="fvh-hero-spotlight"></div>' +
+      '  <div class="fvh-hero-podium-disc"></div>' +
+      '  <div class="fvh-hero-ovr-shield"><span>OVR</span><strong>' + ovr + '</strong></div>' +
       charPortraitHtml +
       '</div>' +
       '<div class="fvh-equipped-preview-bar">' +
       '  <div class="fvh-equipped-kit-info">' +
       '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg('jersey', 14) + '</span>' +
       '    <strong style="color:#fff;">' + escapeHtml(equippedJersey) + '</strong>' +
-      '    <span class="fvh-ovr-mini-pill">OVR ' + ovr + '</span>' +
       '  </div>' +
       '  <div class="fvh-hero-quick-actions">' +
       '    <button type="button" class="fvh-hero-chip-btn fvh-hero-skills-btn">⚡ Lv.' + playerLevel + '</button>' +
@@ -9810,17 +9989,20 @@
         app.openCharacterLocker(curChar);
       };
     }
+    var teamSwitchBtn = heroCard.querySelector('.fvh-team-switch-btn');
+    if (teamSwitchBtn) {
+      teamSwitchBtn.onclick = function (e) {
+        e.stopPropagation();
+        app.audio.play('click');
+        app.go('leaderboard');
+      };
+    }
 
     heroCard.querySelectorAll('.fvh-rival-side').forEach(function (sideEl) {
       sideEl.onclick = function (e) {
         e.stopPropagation();
         app.audio.play('click');
-        var side = sideEl.getAttribute('data-side') || curChar;
-        app.store.update(function(d) {
-          d.selectedCharacter = side;
-          d.selectedTeam = side;
-        });
-        app.openCharacterLocker(side);
+        app.openCharacterLocker(curChar);
       };
     });
 
@@ -10217,11 +10399,15 @@
               goals: (sum.mode === 'footy' && sum.stats && sum.stats.humanGoals) || 0,
               baskets: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
               points: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
-              tackles: (sum.stats && sum.stats.humanTackles) || 0
+              tackles: (sum.stats && sum.stats.humanTackles) || 0,
+              threes: (sum.stats && sum.stats.humanThrees) || 0,
+              dunks: (sum.stats && sum.stats.humanDunks) || 0,
+              quests: (app.store && app.store.data && app.store.data.quests) || null
             }
           }).then(function (res) {
             if (res && res.ok) {
               applyServerProgressionSync(app, res);
+              try { fetchLeaderboardData('season', 'season', app, function () {}); } catch (e) {}
             }
           });
         } else {
@@ -10256,11 +10442,15 @@
                   goals: (sum.mode === 'footy' && sum.stats && sum.stats.humanGoals) || 0,
                   baskets: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
                   points: (sum.mode !== 'footy' && sum.stats && sum.stats.humanGoals) || 0,
-                  tackles: (sum.stats && sum.stats.humanTackles) || 0
+                  tackles: (sum.stats && sum.stats.humanTackles) || 0,
+                  threes: (sum.stats && sum.stats.humanThrees) || 0,
+                  dunks: (sum.stats && sum.stats.humanDunks) || 0,
+                  quests: (app.store && app.store.data && app.store.data.quests) || null
                 }
               }).then(function (rewRes) {
                 if (rewRes && rewRes.ok) {
                   applyServerProgressionSync(app, rewRes);
+                  try { fetchLeaderboardData('season', 'season', app, function () {}); } catch (e) {}
                 }
               });
             }

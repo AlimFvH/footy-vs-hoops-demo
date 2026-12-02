@@ -218,7 +218,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             ambience_hoops: ['assets/audio/ambience_hoops.wav'],
                             goal: ['assets/audio/celebration.wav', 'assets/audio/variants/celebrate_v1.wav', 'assets/audio/variants/celebrate_v2.wav', 'assets/audio/variants/celebrate_v3.wav', 'assets/audio/variants/celebrate_v4.wav', 'assets/audio/variants/celebrate_v5.wav'],
                             score: ['assets/audio/celebration.wav', 'assets/audio/variants/celebrate_v1.wav', 'assets/audio/variants/celebrate_v2.wav', 'assets/audio/variants/celebrate_v3.wav', 'assets/audio/variants/celebrate_v4.wav', 'assets/audio/variants/celebrate_v5.wav'],
-                            win: ['assets/audio/celebration.wav', 'assets/audio/variants/celebrate_v1.wav', 'assets/audio/variants/celebrate_v3.wav', 'assets/audio/variants/celebrate_v5.wav'],
+                            win: ['assets/audio/ui_win.wav', 'assets/audio/celebration.wav'],
                             celebration: ['assets/audio/celebration.wav', 'assets/audio/variants/celebrate_v1.wav', 'assets/audio/variants/celebrate_v2.wav', 'assets/audio/variants/celebrate_v3.wav', 'assets/audio/variants/celebrate_v4.wav', 'assets/audio/variants/celebrate_v5.wav'],
                             bounce: ['assets/audio/ball_bounce.wav', 'assets/audio/variants/dribble_v1.wav'],
                             bounce_footy: ['assets/audio/bounce_footy.wav', 'assets/audio/variants/bounce_footy_v1.wav', 'assets/audio/variants/bounce_footy_v2.wav'],
@@ -229,6 +229,14 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             whistleEnd: ['assets/audio/whistle.wav', 'assets/audio/variants/whistle_v2.wav', 'assets/audio/variants/whistle_v3.wav'],
                             whistleRestart: ['assets/audio/variants/whistle_v1.wav', 'assets/audio/variants/whistle_v2.wav'],
                             squeak: ['assets/audio/sneaker_squeak.wav', 'assets/audio/variants/squeak_v1.wav'],
+                            click: ['assets/audio/ui_click.wav'],
+                            equip: ['assets/audio/ui_equip.wav'],
+                            buy: ['assets/audio/ui_buy.wav'],
+                            claim: ['assets/audio/ui_claim.wav'],
+                            error: ['assets/audio/ui_error.wav'],
+                            tick: ['assets/audio/ui_tick.wav'],
+                            go: ['assets/audio/ui_go.wav'],
+                            lose: ['assets/audio/ui_lose.wav'],
                             music_kick: ['assets/audio/music/music_kick.wav'],
                             music_snare: ['assets/audio/music/music_snare.wav'],
                             music_hat: ['assets/audio/music/music_hat.wav'],
@@ -247,7 +255,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             music_pluck_3: ['assets/audio/music/music_pluck_3.wav']
                         };
                         const AUDIO_VERSION = '6.0.0-release';
-                        const AUDIO_REVISION = '14.0.0-pro';
+                        const AUDIO_REVISION = '16.0.0-pro';
                         const decodedUrlPromises = new Map();
                         const loadDecoded = (url) => {
                             if (!decodedUrlPromises.has(url)) {
@@ -363,7 +371,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
             if (!c || c.state !== 'running')
                 return;
             const now = c.currentTime;
-            const gap = { bounce: 0.06, bounce_footy: 0.07, dribble: 0.12, dribble_court: 0.12, dunk: 0.1, kick: 0.04, pass: 0.06, pass_hoops: 0.06, shot_hoops: 0.08, tackle: 0.08, steal_swoosh: 0.22, squeak: 0.24, save: 0.14, rim: 0.05, post: 0.05, step: 0.14, step_court: 0.14, tick: 0.05, click: 0.03 };
+            const gap = { bounce: 0.07, bounce_footy: 0.08, dribble: 0.14, dribble_court: 0.13, dunk: 0.1, kick: 0.05, pass: 0.07, pass_hoops: 0.07, shot_hoops: 0.08, tackle: 0.09, steal_swoosh: 0.24, squeak: 0.30, save: 0.14, rim: 0.05, post: 0.05, step: 0.24, step_court: 0.24, tick: 0.05, click: 0.04, buy: 0.1, claim: 0.1, equip: 0.08 };
             const g = gap[name];
             if (g !== undefined) {
                 if (now - ((_a = this.lastPlay[name]) !== null && _a !== void 0 ? _a : -9) < g)
@@ -411,13 +419,14 @@ define("core/audio", ["require", "exports"], function (require, exports) {
 
                     // Per-action broadcast RMS calibration tuned for v8.0 onset-zeroed studio foley WAVs
                     const gainMap = {
-                        whistle: 0.62, whistleStart: 0.62, whistleEnd: 0.66, whistleRestart: 0.58, buzzer: 0.68,
-                        step: 0.64, step_court: 0.60, squeak: 0.54, tackle: 0.92, swish: 0.98,
-                        steal: 0.92, steal_swoosh: 0.68, save: 0.96,
-                        dribble: 0.72, dribble_court: 0.90, bounce: 0.88, bounce_footy: 0.80,
-                        pass: 0.88, pass_hoops: 0.86, kick: 1.00, shot: 1.00, shot_hoops: 0.92, dunk: 1.00,
-                        rim: 0.88, board: 0.88, post: 0.94, crowd: 0.78,
-                        goal: 0.92, score: 0.90, win: 0.90, celebration: 0.90
+                        whistle: 0.56, whistleStart: 0.56, whistleEnd: 0.60, whistleRestart: 0.52, buzzer: 0.62,
+                        step: 0.24, step_court: 0.22, squeak: 0.34, tackle: 0.86, swish: 0.94,
+                        steal: 0.86, steal_swoosh: 0.58, save: 0.92,
+                        dribble: 0.64, dribble_court: 0.82, bounce: 0.78, bounce_footy: 0.68,
+                        pass: 0.82, pass_hoops: 0.80, kick: 0.96, shot: 0.96, shot_hoops: 0.88, dunk: 0.96,
+                        rim: 0.82, board: 0.84, post: 0.88, crowd: 0.72,
+                        goal: 0.88, score: 0.86, win: 0.86, celebration: 0.88,
+                        click: 0.42, equip: 0.60, buy: 0.78, claim: 0.82, error: 0.62, tick: 0.58, go: 0.76, lose: 0.72
                     };
                     // Smooth warmth ceiling on whistles & sneaker squeaks so nothing ever pierces ears
                     const lpFreqMap = {
@@ -8833,7 +8842,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CameraRig = exports.CLOSE_UP = void 0;
     const NDC_LIMIT = 0.9;
-    exports.CLOSE_UP = { footy: 0.58, hoops: 0.56 };
+    exports.CLOSE_UP = { footy: 0.43, hoops: 0.42 };
     class CameraRig {
         constructor(mode, aspect, halfW, halfL) {
             this.mode = mode;
@@ -8841,7 +8850,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.cam = new scene_js_2.Camera();
             this.fx = 0;
             this.fz = 0;
-            this.dist = 18;
+            this.dist = 15;
             this.shakeAmt = 0;
             this.shakeT = 0;
             this.punchX = 0;
@@ -8850,10 +8859,10 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.punchFov = 0;
             this.snap = true;
             this.zoom = 1;
-            this.baseFov = mode === 'footy' ? 40 : 35;
+            this.baseFov = mode === 'footy' ? 46 : 45;
             this.cam.fov = this.baseFov;
-            this.elev = ((mode === 'footy' ? 24.5 : 23.0) * Math.PI) / 180;
-            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 9.6 : 8.4) : (aspect < 0.9 ? 7.4 : 6.2);
+            this.elev = ((mode === 'footy' ? 21.0 : 26.0) * Math.PI) / 180;
+            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 6.6 : 6.0) : (aspect < 0.9 ? 5.6 : 5.1);
             this.maxHalfX = halfW + (mode === 'footy' ? 2.5 : 1.2);
             this.limitX = halfW;
             this.limitZ = halfL;
@@ -8864,7 +8873,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
         setAspect(aspect) {
             this.aspect = aspect;
             this.cam.aspect = aspect;
-            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 9.6 : 8.4) : (aspect < 0.9 ? 7.4 : 6.2);
+            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 6.6 : 6.0) : (aspect < 0.9 ? 5.6 : 5.1);
             this.snap = true;
         }
         shake(amount) {
@@ -8872,26 +8881,24 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
         }
         halfExtents() {
             const hz = this.fitHalfZ * this.zoom;
-            let hx = Math.min(this.maxHalfX, hz * this.aspect * 0.95, this.mode === 'footy' ? 13.8 : 6.6);
-            hx = Math.max(hx, this.mode === 'footy' ? 8.4 : 4.8);
+            let hx = Math.min(this.maxHalfX, hz * this.aspect * 0.96, this.mode === 'footy' ? 11.2 : 6.2);
+            hx = Math.max(hx, this.mode === 'footy' ? 6.6 : 4.4);
             if (this.aspect < 0.9) {
                 if (this.mode === 'footy') {
-                    // Balanced mobile football broadcast framing: clear players + wider pitch visibility
-                    hx = Math.min(this.maxHalfX, Math.max(8.8, this.fitHalfZ * this.aspect * 1.28));
+                    hx = Math.min(this.maxHalfX, Math.max(6.2, this.fitHalfZ * this.aspect * 1.15));
                 } else {
-                    hx = Math.min(this.maxHalfX, 7.6);
+                    hx = Math.min(this.maxHalfX, 5.2);
                 }
             }
-            const hzAdj = (this.aspect < 0.9 && this.mode !== 'footy') ? Math.max(hz, hx / Math.max(this.aspect, 0.32) * 0.44) : hz;
             const close = exports.CLOSE_UP[this.mode];
-            return [hx * this.zoom * close, Math.min(hzAdj, this.limitZ + 6) * close];
+            return [hx * this.zoom * close, Math.min(hz, this.limitZ + 4) * close];
         }
         fits(tx, tz, d, hx, hz) {
             const c = this.cam;
             const dy = Math.sin(this.elev);
             const dz = Math.cos(this.elev);
             c.position = [tx, dy * d, tz + dz * d];
-            c.target = [tx, 0.9, tz];
+            c.target = [tx, 1.25, tz];
             c.update();
             for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
                 const p = (0, math_js_7.project)(c.viewProj, tx + sx * hx, 0, tz + sz * hz);
@@ -8900,22 +8907,15 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             }
             const p = (0, math_js_7.project)(c.viewProj, tx, 2.8, tz + hz);
             if (Math.abs(p.y) > 0.97) return false;
-            if (this.mode === 'hoops' && this.aspect < 0.9) {
-                // Ensure the active basket clears HUD scoreboard/joystick without forcing full-court pull-back
-                if (tz - hz <= -9.5) {
-                    const topBasket = (0, math_js_7.project)(c.viewProj, 0, 3.6, -12.6);
-                    if (topBasket.w > 0 && topBasket.y > 0.66) return false;
-                }
-                if (tz + hz >= 9.5) {
-                    const botBasket = (0, math_js_7.project)(c.viewProj, 0, 3.6, 12.6);
-                    if (botBasket.w > 0 && botBasket.y < -0.74) return false;
-                }
+            if (this.mode === 'hoops' && this.aspect < 0.9 && tz <= -6.8) {
+                const topBasket = (0, math_js_7.project)(c.viewProj, 0, 3.6, -12.6);
+                if (topBasket.w > 0 && topBasket.y > 0.88) return false;
             }
             return true;
         }
         fitDistance(tx, tz, hx, hz) {
-            let lo = 6;
-            let hi = 140;
+            let lo = 4;
+            let hi = 120;
             for (let i = 0; i < 18; i++) {
                 const mid = (lo + hi) / 2;
                 if (this.fits(tx, tz, mid, hx, hz))
@@ -8927,10 +8927,10 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
         }
         update(dt, ball, human, forceFull = false) {
             const [hx, hz] = this.halfExtents();
-            const leadX = Math.max(-2.2, Math.min(2.2, ((human && human.vx) || 0) * 0.16));
-            const leadZ = Math.max(-2.6, Math.min(2.6, ((human && human.vz) || 0) * 0.18));
-            let tx = ball.x * 0.65 + human.x * 0.35 + leadX;
-            let tz = ball.z * 0.65 + human.z * 0.35 + leadZ - (this.mode === 'footy' ? 2.6 : 1.6);
+            const leadX = Math.max(-1.8, Math.min(1.8, ((human && human.vx) || 0) * 0.14));
+            const leadZ = Math.max(-2.0, Math.min(2.0, ((human && human.vz) || 0) * 0.15));
+            let tx = ball.x * 0.56 + human.x * 0.44 + leadX;
+            let tz = ball.z * 0.56 + human.z * 0.44 + leadZ - (this.mode === 'footy' ? 1.8 : 1.0);
             const maxX = Math.max(0, this.limitX - hx * 0.55);
             tx = Math.max(-maxX, Math.min(maxX, tx));
             const maxZ = Math.max(2.0, this.limitZ - hz * 0.66);
@@ -8944,10 +8944,10 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.fz += (tz - this.fz) * k;
             const bSp = Math.hypot((ball && ball.vx) || 0, (ball && ball.vz) || 0);
             const sep = Math.hypot(((ball && ball.x) || 0) - ((human && human.x) || 0), ((ball && ball.z) || 0) - ((human && human.z) || 0));
-            const dynPull = (human && human.shootCharging) ? 0.14 : (bSp > 12 || sep > 7 ? Math.min(0.24, Math.max(0, (bSp - 12) * 0.015 + (sep - 7) * 0.02)) : 0);
+            const dynPull = (human && human.shootCharging) ? 0.22 : (bSp > 11 || sep > 5.5 ? Math.min(0.35, Math.max(0, (bSp - 11) * 0.02 + (sep - 5.5) * 0.035)) : 0);
             const dynExt = 1 + dynPull;
             const wantD = this.fitDistance(this.fx, this.fz, forceFull ? Math.min(this.maxHalfX, this.limitX + 2) : hx * dynExt, forceFull ? this.limitZ + 2 : hz * dynExt);
-            this.dist += (wantD - this.dist) * (this.snap ? 1 : 1 - Math.exp(-dt * 3));
+            this.dist += (wantD - this.dist) * (this.snap ? 1 : 1 - Math.exp(-dt * 3.5));
             this.snap = false;
             this.shakeT += dt * 60;
             const sh = this.shakeAmt * 0.35;
@@ -8962,7 +8962,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             const dy = Math.sin(this.elev);
             const dz = Math.cos(this.elev);
             c.position = [this.fx + ox, dy * this.dist + oy, this.fz + dz * this.dist + oz];
-            c.target = [this.fx + ox * 0.6, 0.9 + oy * 0.35, this.fz + oz * 0.35];
+            c.target = [this.fx + ox * 0.6, 1.25 + oy * 0.35, this.fz + oz * 0.35];
             c.update();
         }
     }
@@ -10287,10 +10287,13 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                 this.scene.root.add(c.root);
             }
             const fallbackBall = (mode === 'footy') ? 'ball_footy_classic' : 'ball_hoops_street';
-            const chosenBallId = fallbackBall;
-            this.ballVisual = mode === 'footy'
-                ? { mode: 'footy', base: 0xf8fafc, accent: 0x0f172a, style: 'classic', rarity: 'common', id: 'ball_footy_classic' }
-                : { mode: 'hoops', base: 0xd95f18, accent: 0x1a1412, style: 'classic', rarity: 'common', id: 'ball_hoops_street' };
+            const chosenBallId = eq['ball.' + mode] || eq.ball || fallbackBall;
+            const resolvedBallVis = Object.assign({}, visualOf(chosenBallId, fallbackBall), { id: chosenBallId });
+            if (resolvedBallVis && resolvedBallVis.mode && resolvedBallVis.mode !== mode) {
+                this.ballVisual = Object.assign({}, visualOf(fallbackBall, fallbackBall), { id: fallbackBall });
+            } else {
+                this.ballVisual = resolvedBallVis;
+            }
             const bt = new scene_js_5.Texture((0, textures_js_3.makeBallTexture)(this.ballVisual), { repeat: true, mipmap: true, srgb: true });
             // Clearly visible, bold tournament balls matching physics contact (r = 0.38m footy, 0.34m hoops)
             const r = (mode === 'footy') ? 0.38 : 0.34;
@@ -10314,6 +10317,11 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                     stadium,
                     ballVisual: this.ballVisual,
                     equipped: eq,
+                    playerChar,
+                    oppChar,
+                    playerSkinId: skin.id,
+                    oppSkinId: oppSkin.id,
+                    adConfig: (require("data/ads") || {}).AD_CONFIG || null,
                     quality: (opts && opts.quality) || 'high',
                     hostParent: this.renderer.canvas.parentElement,
                     legacyCanvas: this.renderer.canvas,
@@ -10325,7 +10333,8 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                         makePitchTexture: textures_js_3.makePitchTexture,
                         makeCourtTexture: textures_js_3.makeCourtTexture,
                         makeBallTexture: textures_js_3.makeBallTexture,
-                        makeNetTexture: textures_js_3.makeNetTexture
+                        makeNetTexture: textures_js_3.makeNetTexture,
+                        makeLedTexture: textures_js_3.makeLedTexture
                     }
                 });
             }
