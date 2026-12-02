@@ -611,7 +611,7 @@
       airdropBtnInvite: '👥 Invite Friends (+100)',
       airdropBtnWallet: '💎 Link TON Wallet',
       airdropBtnWalletChange: '⚙️ Manage TON Wallet',
-      airdropDisclaimer: 'ℹ️ Tokens $FOOTY and $HOOPS will be minted on TON blockchain during official TGE. In-game FvH Coins are for shop cosmetics and upgrades.',
+      airdropDisclaimer: 'ℹ️ Tokens $FOOTY and $HOOPS will be minted on TON blockchain during official TGE. In-game FvH Coins are for shop cosmetics.',
       airdropSecurityNote: '🛡️ Telegram & TON Security: Enter ONLY your public TON address. We never ask for seed phrases, passwords, or private keys.',
       airdropTierRookie: 'Rookie Athlete Tier',
       airdropTierContender: 'Contender Tier',
@@ -1199,7 +1199,7 @@
       airdropBtnInvite: '👥 Друзья (+100 FvH)',
       airdropBtnWallet: '💎 Привязать TON-кошелек',
       airdropBtnWalletChange: '⚙️ Управление кошельком',
-      airdropDisclaimer: 'ℹ️ Токены $FOOTY и $HOOPS будут выпущены на блокчейне TON в рамках официального TGE. Внутриигровые FvH монеты используются для магазина и прокачки.',
+      airdropDisclaimer: 'ℹ️ Токены $FOOTY и $HOOPS будут выпущены на блокчейне TON в рамках официального TGE. Внутриигровые FvH монеты используются для покупок в магазине.',
       airdropSecurityNote: '🛡️ Безопасность Telegram и TON: вводите ТОЛЬКО публичный адрес кошелька. Мы никогда не запрашиваем seed-фразы или пароли.',
       airdropTierRookie: 'Ранг Новичка',
       airdropTierContender: 'Ранг Претендента',
@@ -3905,28 +3905,50 @@
 
     // Locker athlete is strictly determined by player's selected hero on the Home Screen
 
-    // Wardrobe & Inspection Layout
+    // Wardrobe Variant 1: Fullscreen Stadium Stage + Bottom Horizontal Carousel (zero Upgrades)
     var layout = document.createElement('div');
-    layout.className = 'fvh-wardrobe-grid';
+    layout.className = 'fvh-wardrobe-grid fvh-wardrobe-v1-layout';
 
-    // Left Preview Column
+    // Top Open Stadium Preview Stage
     var previewCol = document.createElement('div');
-    previewCol.className = 'fvh-wardrobe-preview';
+    previewCol.className = 'fvh-wardrobe-preview fvh-wrd-v1-stage ' + curChar;
+
+    var stageTopBar = document.createElement('div');
+    stageTopBar.className = 'fvh-wrd-v1-stage-top';
+
+    var heroToggleBtn = document.createElement('button');
+    heroToggleBtn.type = 'button';
+    heroToggleBtn.className = 'fvh-wrd-hero-switch ' + curChar;
+    heroToggleBtn.innerHTML =
+      '<span class="fvh-whs-pill' + (isFooty ? ' active' : '') + '">⚽ FOOTY</span>' +
+      '<span class="fvh-whs-swap">⇄</span>' +
+      '<span class="fvh-whs-pill' + (!isFooty ? ' active' : '') + '">🏀 HOOPS</span>';
+    heroToggleBtn.onclick = function () {
+      app.audio.play('click');
+      var nextHero = isFooty ? 'hoops' : 'footy';
+      container.replaceWith(buildCharactersPage(app, nextHero, curSlot));
+    };
+
+    var charBadgeHead = document.createElement('div');
+    charBadgeHead.className = 'fvh-wrd-v1-hero-meta';
+    var charName = document.createElement('h2');
+    charName.className = 'fvh-wrd-v1-title';
+    var charRole = document.createElement('div');
+    charRole.className = 'note fvh-wrd-v1-role';
+    charBadgeHead.appendChild(charName);
+    charBadgeHead.appendChild(charRole);
+
+    stageTopBar.appendChild(charBadgeHead);
+    stageTopBar.appendChild(heroToggleBtn);
+
+    var avatarStageWrap = document.createElement('div');
+    avatarStageWrap.className = 'fvh-wrd-v1-arena-wrap';
 
     var avatarBox = document.createElement('div');
     avatarBox.className = 'fvh-wardrobe-avatar';
 
-    var charName = document.createElement('h2');
-    charName.style.margin = '8px 0 2px';
-
-    var charRole = document.createElement('div');
-    charRole.className = 'note';
-
-    var previewNavRow = document.createElement('div');
-    previewNavRow.className = 'fvh-wrd-cycle-row';
-
     var animPreviewBar = document.createElement('div');
-    animPreviewBar.className = 'fvh-wrd-anim-row';
+    animPreviewBar.className = 'fvh-wrd-anim-row fvh-wrd-anim-floating';
     var animButtons = [
       { id: 'Idle', label: lang === 'ru' ? 'Стойка' : 'Idle', icon: '🧍' },
       { id: curChar === 'hoops' ? 'Anim_2K_JumpShot' : 'Anim_EA_PowerStrike', label: curChar === 'hoops' ? (lang === 'ru' ? 'Бросок' : 'Shot') : (lang === 'ru' ? 'Удар' : 'Kick'), icon: '⚡' },
@@ -3936,7 +3958,7 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'fvh-wrd-anim-chip' + (idx === 0 ? ' active' : '');
-      btn.innerHTML = '<span>' + ab.icon + '</span><span>' + ab.label + '</span>';
+      btn.innerHTML = '<span class="fvh-wac-ico">' + ab.icon + '</span><span class="fvh-wac-lbl">' + ab.label + '</span>';
       btn.onclick = function () {
         app.audio.play('click');
         animPreviewBar.querySelectorAll('.fvh-wrd-anim-chip').forEach(function (b) { b.classList.remove('active'); });
@@ -3948,30 +3970,22 @@
       animPreviewBar.appendChild(btn);
     });
 
+    avatarStageWrap.appendChild(animPreviewBar);
+    avatarStageWrap.appendChild(avatarBox);
+
+    var previewNavRow = document.createElement('div');
+    previewNavRow.className = 'fvh-wrd-cycle-row';
+
     var equipSlotList = document.createElement('div');
     equipSlotList.className = 'fvh-equipped-list';
 
-    var selectBtn = document.createElement('button');
-    selectBtn.className = 'btn primary block';
-    selectBtn.style.marginTop = '12px';
-
-    var trainCtaBtn = document.createElement('button');
-    trainCtaBtn.type = 'button';
-    trainCtaBtn.className = 'btn block fvh-wrd-upgrades-cta';
-    trainCtaBtn.innerHTML = '<span>⚡</span><span>' + (lang === 'ru' ? 'Навыки и Прокачка' : 'Skills & Training') + '</span>';
-    trainCtaBtn.onclick = function () {
-      app.audio.play('click');
-      app.go('upgrades');
-    };
-
-    previewCol.appendChild(avatarBox);
+    previewCol.appendChild(stageTopBar);
+    previewCol.appendChild(avatarStageWrap);
     previewCol.appendChild(previewNavRow);
-    previewCol.appendChild(animPreviewBar);
-    previewCol.appendChild(charName);
-    previewCol.appendChild(charRole);
     previewCol.appendChild(equipSlotList);
-    previewCol.appendChild(selectBtn);
-    previewCol.appendChild(trainCtaBtn);
+
+    var selectBtn = document.createElement('button');
+    selectBtn.className = 'btn primary block fvh-wrd-v1-equip-cta';
 
     // 3D tryon iframe removed in favor of authentic stylized athlete
     layout.appendChild(previewCol);
@@ -4025,6 +4039,7 @@
     var itemsGrid = document.createElement('div');
     itemsGrid.className = 'grid shop-grid';
     itemsCol.appendChild(itemsGrid);
+    itemsCol.appendChild(selectBtn);
     layout.appendChild(itemsCol);
 
     body.appendChild(layout);
@@ -4045,7 +4060,7 @@
         var tagSpan = avatarBox.querySelector('.fvh-hero-active-jersey-tag span:last-child');
         if (tagSpan && sLabel) tagSpan.textContent = sLabel;
       } else {
-        avatarBox.innerHTML = getWardrobe3DViewerHtml(charId, initialKit);
+        avatarBox.innerHTML = getWardrobe3DViewerHtml(charId, initialKit, { hideTag: true });
         mountWardrobe3DIntoContainer(avatarBox, charId, initialKit);
       }
     }
@@ -4058,24 +4073,6 @@
       charRole.textContent = curChar === 'footy' ? tr('footyRole') : tr('hoopsRole');
 
       selectBtn.style.display = 'none';
-
-      var up = (app.store && app.store.data && app.store.data.upgrades) || { power: 1, stamina: 1, keeper: 1 };
-      var pLvl = Math.max(1, Math.min(10, up.power || 1));
-      var sLvl = Math.max(1, Math.min(10, up.stamina || 1));
-      var kLvl = Math.max(1, Math.min(10, up.keeper || 1));
-
-      if (curSlot === 'upgrades') {
-        rarityFilterCtrl.setVisible(false);
-        avatarBox.innerHTML = getCharacterDisplayHtml(curChar, null);
-        mountWardrobe3DIntoContainer(avatarBox, curChar, null);
-        equipSlotList.innerHTML =
-          '<div class="fvh-equipped-slot"><span>💥 ' + (lang === 'ru' ? 'Сила удара / броска:' : 'Power:') + '</span><b>Lvl ' + pLvl + ' / 10</b></div>' +
-          '<div class="fvh-equipped-slot"><span>💨 ' + (lang === 'ru' ? 'Выносливость:' : 'Stamina:') + '</span><b>Lvl ' + sLvl + ' / 10</b></div>' +
-          '<div class="fvh-equipped-slot"><span>🧤 ' + (lang === 'ru' ? 'Вратарь:' : 'Goalkeeper:') + '</span><b>Lvl ' + kLvl + ' / 10</b></div>';
-        renderUpgradesView();
-        return;
-      }
-
       rarityFilterCtrl.setVisible(true);
 
       // Equipped summary (Authoritative single ID per slot & sport)
@@ -4501,11 +4498,14 @@
         });
       }
 
+      itemsCol.className = 'list fvh-wrd-v1-dock';
       if (curSlot === 'packs') {
+        itemsGrid.className = 'grid shop-grid fvh-wrd-packs';
         rarityFilterCtrl.setVisible(false);
         selectBtn.style.display = 'none';
         renderPacksView();
       } else {
+        itemsGrid.className = 'grid shop-grid fvh-wrd-carousel';
         rarityFilterCtrl.setVisible(true);
         renderMatchingItems();
       }
@@ -5560,11 +5560,33 @@
       var doneCount = enriched.filter(function (x) { return x.isClaimed; }).length;
       var readyCount = enriched.filter(function (x) { return x.isReady; }).length;
 
+      var totalCareer = Math.max(1, enriched.length);
+      var roadPct = Math.min(100, Math.round((doneCount / totalCareer) * 100));
+      var milestones = [3, 6, 9, totalCareer];
+      var milestonesHtml = milestones.map(function (mVal, mIdx) {
+        var reached = (doneCount >= mVal);
+        var isChest = (mIdx === milestones.length - 1);
+        return '<div class="fvh-qroad-node' + (reached ? ' done' : '') + (isChest ? ' chest' : '') + '">' +
+          '  <span class="fvh-qroad-dot">' + (isChest ? '🎁' : (reached ? '✓' : mVal)) + '</span>' +
+          '  <span class="fvh-qroad-lbl">' + (isChest ? (mVal + '/' + totalCareer) : mVal) + '</span>' +
+          '</div>';
+      }).join('');
+
       var sec = document.createElement('div');
       sec.className = 'fvh-gp-quest-section';
       sec.innerHTML =
+        '<div class="fvh-quest-trophy-road">' +
+        '  <div class="fvh-qroad-head">' +
+        '    <span>🏆 ' + (isRu ? 'ТРОФЕЙНАЯ ДОРОГА КАРЬЕРЫ' : 'CAREER TROPHY ROAD') + '</span>' +
+        '    <b>' + doneCount + ' / ' + totalCareer + '</b>' +
+        '  </div>' +
+        '  <div class="fvh-qroad-track">' +
+        '    <div class="fvh-qroad-line"><i style="width:' + roadPct + '%;"></i></div>' +
+             milestonesHtml +
+        '  </div>' +
+        '</div>' +
         '<div class="fvh-gp-section-head">' +
-        '  <span class="fvh-gp-section-title">🏆 ' + (isRu ? 'Одноразовые задания карьеры' : 'One-Time Career Quests') + '</span>' +
+        '  <span class="fvh-gp-section-title">' + (isRu ? 'Одноразовые задания карьеры' : 'One-Time Career Quests') + '</span>' +
         '  <span class="fvh-gp-section-timer">' + (readyCount > 0 ? ('🎁 ' + (isRu ? ('Готово: ' + readyCount) : ('Ready: ' + readyCount))) : ('✓ ' + doneCount + ' / ' + enriched.length)) + '</span>' +
         '</div>';
 
@@ -6005,6 +6027,177 @@
       });
     }
 
+    // Live 3D Try-On Podium Section (Shop Variant 2: 3D Podium + Shelf)
+    var shopDefaultKit = resolveEquippedItemId((app.store && app.store.data && app.store.data.equipped) || {}, 'skins', shopSport);
+    var previewItem = null;
+    var podiumBox = document.createElement('div');
+    podiumBox.className = 'fvh-shop-podium-stage ' + shopSport;
+    podiumBox.innerHTML =
+      '<div class="fvh-shop-podium-3d">' +
+        getWardrobe3DViewerHtml(shopSport, shopDefaultKit, { hideTag: true }) +
+      '</div>' +
+      '<div class="fvh-shop-podium-bar">' +
+      '  <div class="fvh-shop-podium-meta">' +
+      '    <span class="rar common fvh-spb-rar">COMMON</span>' +
+      '    <div class="fvh-spb-name">Classic</div>' +
+      '  </div>' +
+      '  <div class="fvh-shop-podium-actions"></div>' +
+      '</div>';
+    var podium3dBox = podiumBox.querySelector('.fvh-shop-podium-3d');
+    var podiumRarEl = podiumBox.querySelector('.fvh-spb-rar');
+    var podiumNameEl = podiumBox.querySelector('.fvh-spb-name');
+    var podiumActionsEl = podiumBox.querySelector('.fvh-shop-podium-actions');
+
+    function performShopItemAction(it, isOwned, isEquipped) {
+      if (!it) return;
+      var itemTargetHero = it.mode === 'hoops' ? 'hoops' : (it.mode === 'footy' ? 'footy' : shopSport);
+      var localizedItemName = trItem(it.name);
+      var isStarItem = (it.currency === 'star' || it.category === 'stars');
+
+      if (isEquipped) return;
+      if (isOwned) {
+        var pid = getAppPlayerId(app);
+        var cId = canonItemId(it.id);
+        var canonicalSlot = 'skin.' + itemTargetHero;
+        app.store.update(function (d) {
+          if (!d.equipped) d.equipped = {};
+          d.equipped[canonicalSlot] = cId;
+          d.equipped.skin = cId;
+        });
+        if (app.store && typeof app.store.flush === 'function') app.store.flush();
+        app.audio.play('equip');
+        updateLiveTopbarElements(app);
+        showToast(tr('equippedState') + ': ' + localizedItemName);
+        safeEconomyApi('/api/economy/equip', { playerId: pid, slot: canonicalSlot, itemId: cId });
+        renderShop();
+        return;
+      }
+      if (isPurchasing) return;
+      if (isStarItem) {
+        openUniversalPaymentModal(app, {
+          productId: it.id,
+          title: localizedItemName,
+          starsPrice: it.price,
+          coinsAmount: 0,
+          onPurchased: function () {
+            app.audio.play('buy');
+            showToast('⭐ ' + localizedItemName + ' ' + (getActiveLang() === 'ru' ? 'успешно приобретён!' : 'unlocked!'));
+            app.store.update(function (d) {
+              if (!d.owned) d.owned = [];
+              if (d.owned.indexOf(it.id) === -1) d.owned.push(it.id);
+              if (d.stars !== undefined && d.stars >= it.price) d.stars -= it.price;
+            });
+            if (app.store && typeof app.store.flush === 'function') app.store.flush();
+            updateLiveTopbarElements(app);
+            syncAuthoritativeEconomy(app);
+            renderShop();
+          }
+        });
+        return;
+      }
+      var coins = (app.store && app.store.data && app.store.data.coins) || 0;
+      if (coins < it.price) {
+        app.audio.play('error');
+        showToast(tr('notEnoughCoins'));
+        return;
+      }
+      isPurchasing = true;
+      var pidBuy = getAppPlayerId(app);
+      safeEconomyApi('/api/economy/purchase', {
+        playerId: pidBuy,
+        itemId: it.id,
+        idempotencyKey: 'item_' + pidBuy + '_' + it.id + '_' + Date.now()
+      }).then(function (res) {
+        isPurchasing = false;
+        if (res && res.ok) {
+          app.store.update(function (d) {
+            d.coins = res.coins;
+            d.xp = res.xp;
+            if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
+            d.owned = res.owned;
+            if (!d.unseenItems) d.unseenItems = [];
+            if (d.unseenItems.indexOf(it.id) === -1) d.unseenItems.push(it.id);
+          });
+          if (app.store && typeof app.store.flush === 'function') app.store.flush();
+          app.audio.play('buy');
+          updateLiveTopbarElements(app);
+          showToast(tr('purchaseSuccess') + ': ' + localizedItemName);
+          renderShop();
+        } else {
+          app.audio.play('error');
+          var errMsg = tr('purchaseFailed');
+          if (res && res.error === 'insufficient_funds') errMsg = tr('notEnoughCoins');
+          else if (res && res.error === 'already_owned') errMsg = tr('purchaseAlreadyOwned');
+          else if (res && res.message) errMsg = res.message;
+          showToast(errMsg);
+        }
+      });
+    }
+
+    function updateShopPodiumPreview(it, isOwned, isEquipped) {
+      if (!it || !podium3dBox) return;
+      var cId = canonItemId(it.id);
+      var rarKey = it.rarity || 'common';
+      var isStarItem = (it.currency === 'star' || it.category === 'stars');
+      var targetHero = it.mode === 'hoops' ? 'hoops' : (it.mode === 'footy' ? 'footy' : shopSport);
+
+      if (podiumRarEl) {
+        podiumRarEl.className = 'rar ' + rarKey + ' fvh-spb-rar';
+        podiumRarEl.textContent = tr('rarity_' + rarKey) || rarKey.toUpperCase();
+      }
+      if (podiumNameEl) {
+        podiumNameEl.textContent = trItem(it.name);
+      }
+
+      var host = podium3dBox.querySelector('.fvh-wardrobe-3d-host');
+      var hasCanvas = host && host.querySelector('.fvh-wardrobe-3d-canvas');
+      if (host && hasCanvas && host.getAttribute('data-hero') === targetHero && window.CharactersGLB && typeof window.CharactersGLB.setWardrobePreviewKit === 'function') {
+        window.CharactersGLB.setWardrobePreviewKit(targetHero, cId);
+        host.setAttribute('data-kit', cId);
+      } else {
+        podium3dBox.innerHTML = getWardrobe3DViewerHtml(targetHero, cId, { hideTag: true });
+        mountWardrobe3DIntoContainer(podium3dBox, targetHero, cId);
+      }
+
+      podiumActionsEl.innerHTML = '';
+      var ctaBtn = document.createElement('button');
+      ctaBtn.type = 'button';
+      if (isEquipped) {
+        ctaBtn.className = 'btn small fvh-btn-eq-state fvh-spb-cta';
+        ctaBtn.disabled = true;
+        ctaBtn.textContent = '✓ ' + tr('equippedState');
+      } else if (isOwned) {
+        ctaBtn.className = 'btn small secondary fvh-spb-cta';
+        ctaBtn.textContent = tr('equipAction');
+      } else if (isStarItem) {
+        ctaBtn.className = 'btn small star fvh-spb-cta';
+        ctaBtn.textContent = '⭐ ' + it.price.toLocaleString();
+      } else {
+        ctaBtn.className = 'btn small primary fvh-spb-cta';
+        ctaBtn.innerHTML = (getActiveLang() === 'ru' ? 'КУПИТЬ · ' : 'BUY · ') + getFvhCoinSvg('inline') + ' ' + it.price.toLocaleString();
+      }
+      ctaBtn.onclick = function (e) {
+        e.stopPropagation();
+        performShopItemAction(it, isOwned, isEquipped);
+      };
+
+      var infoBtn = document.createElement('button');
+      infoBtn.type = 'button';
+      infoBtn.className = 'btn small secondary fvh-spb-info';
+      infoBtn.title = getActiveLang() === 'ru' ? 'Подробнее 3D' : 'Inspect 3D';
+      infoBtn.textContent = 'ⓘ';
+      infoBtn.onclick = function (e) {
+        e.stopPropagation();
+        app.audio.play('click');
+        openItemInspector(it);
+      };
+
+      podiumActionsEl.appendChild(ctaBtn);
+      podiumActionsEl.appendChild(infoBtn);
+    }
+
+    body.appendChild(podiumBox);
+
     // Collapsible Rarity Filter ("Фильтр" button)
     var curRarity = 'all';
     var shopFilterCtrl = createRarityFilterControl(function (nextRarity) {
@@ -6239,6 +6432,8 @@
       catalogueGrid.innerHTML = '';
 
       if (curCategory === 'coins') {
+        podiumBox.style.display = 'none';
+        catalogueGrid.className = 'fvh-catalogue-grid';
         var noticeBox = document.createElement('div');
         noticeBox.className = 'fvh-coin-notice-banner';
         noticeBox.style.gridColumn = '1 / -1';
@@ -6320,6 +6515,8 @@
       }
 
       if (curCategory === 'bundles') {
+        podiumBox.style.display = 'none';
+        catalogueGrid.className = 'fvh-catalogue-grid';
         var owned = (app.store && app.store.data && app.store.data.owned) || [];
 
         // 1. Exclusive Thematic Bundles FIRST (with pack-only kits not purchasable standalone!)
@@ -6794,6 +6991,8 @@
       filtered = uniqueFiltered;
 
       if (filtered.length === 0) {
+        podiumBox.style.display = 'none';
+        catalogueGrid.className = 'fvh-catalogue-grid';
         catalogueGrid.innerHTML =
           '<div class="fvh-empty-state">' +
           '  <div class="fvh-empty-state-icon">📦</div>' +
@@ -6813,14 +7012,30 @@
 
       var resolvedSkinEq = resolveEquippedItemId(eq, 'skins', curChar);
 
+      if (filtered.length > 0 && (curCategory === 'skins' || curCategory === 'stars')) {
+        podiumBox.style.display = '';
+        catalogueGrid.className = 'fvh-catalogue-grid fvh-shop-shelf-3';
+        var matchedPrev = previewItem && filtered.find(function (x) { return canonItemId(x.id) === canonItemId(previewItem.id); });
+        if (!matchedPrev) {
+          matchedPrev = filtered.find(function (x) { return canonItemId(x.id) === resolvedSkinEq; }) || filtered[0];
+        }
+        previewItem = matchedPrev;
+        var prevOwned = (isItemOwnedInList(owned, previewItem.id) || Boolean(previewItem.isDefault));
+        var prevEq = prevOwned && (canonItemId(previewItem.id) === resolvedSkinEq);
+        updateShopPodiumPreview(previewItem, prevOwned, prevEq);
+      } else {
+        podiumBox.style.display = 'none';
+        catalogueGrid.className = 'fvh-catalogue-grid';
+      }
+
       filtered.forEach(function (it) {
-        var itemTargetHero = it.mode === 'hoops' ? 'hoops' : (it.mode === 'footy' ? 'footy' : curChar);
         var isOwned = (isItemOwnedInList(owned, it.id) || Boolean(it.isDefault));
         var isEquipped = isOwned && (canonItemId(it.id) === resolvedSkinEq);
+        var isPreviewing = previewItem && (canonItemId(it.id) === canonItemId(previewItem.id));
 
         var card = document.createElement('div');
         var rarKey = it.rarity || 'common';
-        card.className = 'fvh-catalogue-card r-' + rarKey + (isOwned ? ' owned' : '');
+        card.className = 'fvh-catalogue-card fvh-shop-shelf-tile r-' + rarKey + (isOwned ? ' owned' : '') + (isPreviewing ? ' is-previewing' : '');
 
         var localizedRarity = tr('rarity_' + rarKey) || rarKey.toUpperCase();
         var localizedItemName = trItem(it.name);
@@ -6829,13 +7044,13 @@
         card.innerHTML =
           '<div class="fvh-card-head" style="display:flex;justify-content:space-between;align-items:center;">' +
           '  <span class="rar ' + rarKey + '">' + localizedRarity + '</span>' +
-          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10.5px;font-weight:700;">' + tr('equippedState') + '</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓ ' + tr('inCollection') + '</span>' : '')) +
+          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10px;font-weight:900;">✓</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓</span>' : '')) +
           '</div>' +
-          '<div class="fvh-card-thumb-wrap" style="position:relative;height:80px;display:flex;align-items:center;justify-content:center;cursor:pointer;">' +
+          '<div class="fvh-card-thumb-wrap" style="position:relative;height:72px;display:flex;align-items:center;justify-content:center;cursor:pointer;">' +
           renderItemArtwork(it, 'thumb') +
           '<span class="fvh-card-3d-pill">3D</span>' +
           '</div>' +
-          '<div class="fvh-card-title" style="font-size:13px;font-weight:700;color:var(--text-pure);margin-bottom:8px;">' + localizedItemName + '</div>' +
+          '<div class="fvh-card-title">' + localizedItemName + '</div>' +
           '<div class="fvh-card-action"></div>';
 
         var actBox = card.querySelector('.fvh-card-action');
@@ -6847,105 +7062,29 @@
         } else if (isOwned) {
           actionBtn.className = 'btn small secondary block';
           actionBtn.textContent = '✓ ' + tr('equipAction');
-          actionBtn.onclick = function (e) {
-            e.stopPropagation();
-            var pid = getAppPlayerId(app);
-            var cId = canonItemId(it.id);
-            var canonicalSlot = 'skin.' + itemTargetHero;
-            app.store.update(function (d) {
-              if (!d.equipped) d.equipped = {};
-              d.equipped[canonicalSlot] = cId;
-              d.equipped.skin = cId;
-            });
-            if (app.store && typeof app.store.flush === 'function') app.store.flush();
-            app.audio.play('equip');
-            updateLiveTopbarElements(app);
-            showToast(tr('equippedState') + ': ' + localizedItemName);
-            safeEconomyApi('/api/economy/equip', { playerId: pid, slot: canonicalSlot, itemId: cId });
-            renderShop();
-          };
         } else if (isStarItem) {
           actionBtn.className = 'btn small star block';
           actionBtn.innerHTML = '⭐ ' + it.price.toLocaleString();
-          actionBtn.onclick = function (e) {
-            e.stopPropagation();
-            if (isPurchasing) return;
-            openUniversalPaymentModal(app, {
-              productId: it.id,
-              title: localizedItemName,
-              starsPrice: it.price,
-              coinsAmount: 0,
-              onPurchased: function () {
-                app.audio.play('buy');
-                showToast('⭐ ' + localizedItemName + ' ' + (getActiveLang() === 'ru' ? 'успешно приобретён!' : 'unlocked!'));
-                app.store.update(function (d) {
-                  if (!d.owned) d.owned = [];
-                  if (d.owned.indexOf(it.id) === -1) d.owned.push(it.id);
-                  if (d.stars !== undefined && d.stars >= it.price) d.stars -= it.price;
-                });
-                if (app.store && typeof app.store.flush === 'function') app.store.flush();
-                updateLiveTopbarElements(app);
-                syncAuthoritativeEconomy(app);
-                renderShop();
-              }
-            });
-          };
         } else {
           actionBtn.className = 'btn small primary block';
           actionBtn.innerHTML = getFvhCoinSvg('inline') + ' <span>' + it.price.toLocaleString() + '</span>';
-          actionBtn.onclick = function (e) {
-            e.stopPropagation();
-            if (isPurchasing) return;
-            var coins = app.store.data.coins || 0;
-            if (coins < it.price) {
-              app.audio.play('error');
-              showToast(tr('notEnoughCoins'));
-              return;
-            }
-            isPurchasing = true;
-            var pid = getAppPlayerId(app);
-            safeEconomyApi('/api/economy/purchase', {
-              playerId: pid,
-              itemId: it.id,
-              idempotencyKey: 'item_' + pid + '_' + it.id + '_' + Date.now()
-            }).then(function (res) {
-              isPurchasing = false;
-              if (res && res.ok) {
-                app.store.update(function (d) {
-                  d.coins = res.coins;
-                  d.xp = res.xp;
-                  if (res.level !== undefined) d.level = Math.max(Number(d.level || 1), Number(res.level));
-                  d.owned = res.owned;
-                  if (!d.unseenItems) d.unseenItems = [];
-                  if (d.unseenItems.indexOf(it.id) === -1) d.unseenItems.push(it.id);
-                });
-                if (app.store && typeof app.store.flush === 'function') {
-                  app.store.flush();
-                }
-                app.audio.play('buy');
-                updateLiveTopbarElements(app);
-                showToast(tr('purchaseSuccess') + ': ' + localizedItemName);
-                renderShop();
-              } else {
-                app.audio.play('error');
-                var errMsg = tr('purchaseFailed');
-                if (res && res.error === 'insufficient_funds') {
-                  errMsg = tr('notEnoughCoins');
-                } else if (res && res.error === 'already_owned') {
-                  errMsg = tr('purchaseAlreadyOwned');
-                } else if (res && res.message) {
-                  errMsg = res.message;
-                }
-                showToast(errMsg);
-              }
-            });
-          };
         }
+        actionBtn.onclick = function (e) {
+          e.stopPropagation();
+          performShopItemAction(it, isOwned, isEquipped);
+        };
         actBox.appendChild(actionBtn);
 
         card.onclick = function () {
           app.audio.play('click');
-          openItemInspector(it);
+          if (previewItem && canonItemId(previewItem.id) === canonItemId(it.id)) {
+            openItemInspector(it);
+            return;
+          }
+          previewItem = it;
+          catalogueGrid.querySelectorAll('.fvh-shop-shelf-tile').forEach(function (el) { el.classList.remove('is-previewing'); });
+          card.classList.add('is-previewing');
+          updateShopPodiumPreview(it, isOwned, isEquipped);
         };
         catalogueGrid.appendChild(card);
       });
@@ -7118,10 +7257,10 @@
     athletes.push(myEntry);
 
     var fallbackRivals = [
-      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=18.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=18.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=18.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=18.0.0-arcade', isCurrentUser: false }
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=19.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=19.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=19.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=19.0.0-arcade', isCurrentUser: false }
     ];
     fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
@@ -7948,33 +8087,6 @@
       '</div>' +
       '</div>';
     body.appendChild(statsCard);
-
-    // 1.7 Athlete Skills & Training Access Card
-    var upCur = d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 };
-    var pLvlPr = Math.max(1, Math.min(10, upCur.power || 1));
-    var sLvlPr = Math.max(1, Math.min(10, upCur.stamina || 1));
-    var spLvlPr = Math.max(1, Math.min(10, upCur.speed || 1));
-    var kLvlPr = Math.max(1, Math.min(10, upCur.keeper || 1));
-
-    var skillsCard = document.createElement('div');
-    skillsCard.className = 'fvh-card-panel fvh-profile-skills-card';
-    skillsCard.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
-      '  <div>' +
-      '    <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;text-transform:uppercase;color:' + (isFooty ? '#c6ff00' : '#ff5500') + ';">⚡ ' + tr('upgradesTitle') + ' · ' + (pLvlPr + sLvlPr + spLvlPr + kLvlPr) + '/40</div>' +
-      '    <div style="font-size:12px;color:#cbd5e1;margin-top:4px;font-weight:700;">' +
-      (lang === 'ru'
-        ? ('Сила Lv.' + pLvlPr + ' · Скорость Lv.' + spLvlPr + ' · Выносливость Lv.' + sLvlPr + ' · Защита Lv.' + kLvlPr)
-        : ('Power Lv.' + pLvlPr + ' · Speed Lv.' + spLvlPr + ' · Stamina Lv.' + sLvlPr + ' · Defense Lv.' + kLvlPr)) +
-      '    </div>' +
-      '  </div>' +
-      '  <button type="button" class="btn primary small fvh-profile-go-upgrades">' + (lang === 'ru' ? 'Прокачать →' : 'Train →') + '</button>' +
-      '</div>';
-    skillsCard.querySelector('.fvh-profile-go-upgrades').onclick = function () {
-      app.audio.play('click');
-      app.go('upgrades');
-    };
-    body.appendChild(skillsCard);
 
     // Edit Name Modal Handler
     var editBtn = idCard.querySelector('.fvh-btn-edit-name');
@@ -9340,18 +9452,49 @@
     var lobbyHero = document.createElement('div');
     lobbyHero.className = 'fvh-mode-lobby-hero ' + selSport;
 
+    function getArenaPosterArtSvg(spKey) {
+      if (spKey === 'hoops') {
+        return '<svg class="fvh-poster-art-svg" viewBox="0 0 180 110" xmlns="http://www.w3.org/2000/svg">' +
+          '<defs><radialGradient id="bbBgG" cx="50%" cy="38%" r="68%"><stop offset="0%" stop-color="#fde047" stop-opacity="0.35"/><stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/></radialGradient></defs>' +
+          '<rect width="180" height="110" fill="url(#bbBgG)"/>' +
+          '<rect x="70" y="10" width="76" height="48" rx="7" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="3"/>' +
+          '<rect x="92" y="24" width="32" height="22" rx="3" fill="none" stroke="#fb923c" stroke-width="2.5"/>' +
+          '<ellipse cx="108" cy="48" rx="18" ry="4.5" fill="none" stroke="#f97316" stroke-width="3.5"/>' +
+          '<path d="M92 50l6 20h20l6-20" fill="none" stroke="#f8fafc" stroke-width="2" stroke-dasharray="4 3"/>' +
+          '<circle cx="62" cy="64" r="27" fill="#ea580c" stroke="#080d1a" stroke-width="3.5"/>' +
+          '<circle cx="55" cy="56" r="19" fill="#fb923c" opacity="0.5"/>' +
+          '<path d="M35 64h54M62 37v54M44 44c10 12 10 28 0 40M80 44c-10 12-10 28 0 40" fill="none" stroke="#080d1a" stroke-width="2.5"/>' +
+          '</svg>';
+      }
+      return '<svg class="fvh-poster-art-svg" viewBox="0 0 180 110" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs><radialGradient id="fbBgG" cx="50%" cy="38%" r="68%"><stop offset="0%" stop-color="#86efac" stop-opacity="0.35"/><stop offset="100%" stop-color="#064e3b" stop-opacity="0"/></radialGradient></defs>' +
+        '<rect width="180" height="110" fill="url(#fbBgG)"/>' +
+        '<path d="M40 58V18h100v40" fill="rgba(255,255,255,0.1)" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M52 22v34M72 22v34M92 22v34M112 22v34M130 22v34M42 36h96" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>' +
+        '<circle cx="90" cy="66" r="27" fill="#ffffff" stroke="#080d1a" stroke-width="3.5"/>' +
+        '<polygon points="90,54 100,62 96,74 84,74 80,62" fill="#0f172a"/>' +
+        '<path d="M90 54V39M100 62l14-6M96 74l10 12M84 74L74 86M80 62l-14-6" stroke="#0f172a" stroke-width="2.5"/>' +
+        '</svg>';
+    }
+
     function renderLobbyHero() {
       var sp = selSport;
       lobbyHero.className = 'fvh-mode-lobby-hero ' + sp;
       lobbyHero.innerHTML =
-        '<div class="fvh-mode-sport-switch fvh-sport-posters">' +
+        '<div class="fvh-mode-sport-switch fvh-sport-posters fvh-mode-posters-v1">' +
         '  <button type="button" class="fvh-sport-tab footy' + (sp === 'footy' ? ' on' : '') + '" data-sport="footy">' +
-        '    <div class="fvh-poster-top"><span class="fvh-stab-ico footy">' + getUiIconSvg('nav_home_footy', 22) + '</span><span class="fvh-poster-tag">1v1 STADIUM</span></div>' +
-        '    <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Футбол' : 'Football') + '</b><small>' + (lang === 'ru' ? 'Газон · Вратарь · Удары' : 'Turf · Keeper · Strikes') + '</small></div>' +
+        '    <span class="fvh-poster-active-check">' + (sp === 'footy' ? '✓' : '') + '</span>' +
+        '    <div class="fvh-poster-art-wrap">' + getArenaPosterArtSvg('footy') + '</div>' +
+        '    <div class="fvh-poster-banner">' +
+        '      <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'ФУТБОЛ' : 'FOOTBALL') + '</b><small>' + (lang === 'ru' ? '1v1 · СТАДИОН' : '1v1 · STADIUM') + '</small></div>' +
+        '    </div>' +
         '  </button>' +
         '  <button type="button" class="fvh-sport-tab hoops' + (sp === 'hoops' ? ' on' : '') + '" data-sport="hoops">' +
-        '    <div class="fvh-poster-top"><span class="fvh-stab-ico hoops">' + getUiIconSvg('nav_home_hoops', 22) + '</span><span class="fvh-poster-tag">1v1 BLACKTOP</span></div>' +
-        '    <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Баскетбол' : 'Basketball') + '</b><small>' + (lang === 'ru' ? 'Паркет · Данки · Трёшки' : 'Court · Dunks · 3PT') + '</small></div>' +
+        '    <span class="fvh-poster-active-check">' + (sp === 'hoops' ? '✓' : '') + '</span>' +
+        '    <div class="fvh-poster-art-wrap">' + getArenaPosterArtSvg('hoops') + '</div>' +
+        '    <div class="fvh-poster-banner">' +
+        '      <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'БАСКЕТБОЛ' : 'BASKETBALL') + '</b><small>' + (lang === 'ru' ? '1v1 · ПЛОЩАДКА' : '1v1 · BLACKTOP') + '</small></div>' +
+        '    </div>' +
         '  </button>' +
         '</div>' +
         '<div class="fvh-mode-lobby-meta fvh-mode-lobby-meta--center">' +
@@ -10049,10 +10192,7 @@
 
     stage.appendChild(heroCard);
 
-    // Compact live Club War ticker sleekly under center hero
-    stage.appendChild(createRivalryTicker(app));
-
-    // Right Floating Arcade Dock (Гардероб, Магазин, Навыки)
+    // Right Floating Arcade Dock (Гардероб, Магазин) — Прокачка удалена полностью
     var rightCol = document.createElement('div');
     rightCol.className = 'fvh-arcade-side right';
 
@@ -10074,19 +10214,16 @@
     btnShopArc.onclick = function () { app.audio.play('click'); app.go('shop'); };
     rightCol.appendChild(btnShopArc);
 
-    var btnSkillsArc = document.createElement('button');
-    btnSkillsArc.type = 'button';
-    btnSkillsArc.className = 'fvh-arc-tile fvh-hero-skills-btn';
-    btnSkillsArc.innerHTML =
-      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('bolt', 34) + '</span>' +
-      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Навыки' : 'Skills') + '</span>';
-    btnSkillsArc.onclick = function () { app.audio.play('click'); app.go('upgrades'); };
-    rightCol.appendChild(btnSkillsArc);
-
     arena.appendChild(leftCol);
     arena.appendChild(stage);
     arena.appendChild(rightCol);
     screen.appendChild(arena);
+
+    // Clean full-width Club War Rivalry strip cleanly between arena and Play bar
+    var tickerWrap = document.createElement('div');
+    tickerWrap.className = 'fvh-arc-ticker-wrap';
+    tickerWrap.appendChild(createRivalryTicker(app));
+    screen.appendChild(tickerWrap);
 
     // 3. Bottom Brawl-Style Launch Row (Sport Switcher Pill left + Giant 3D Golden Play CTA right; NO bottom tab bar!)
     var launchRow = document.createElement('div');
@@ -10856,16 +10993,14 @@
         app.audio.play('click');
         app.show(buildAirdropPage(app), 'airdrop');
       } else if (page === 'upgrades') {
-        app.audio.play('click');
-        app.show(buildUpgradesPage(app), 'upgrades');
+        app.showMenu();
       } else {
         originalGo(page);
       }
     };
 
-    // Dedicated Athlete Upgrades Hub Opener
     app.showUpgrades = function () {
-      app.go('upgrades');
+      app.showMenu();
     };
 
     // Dedicated Play-to-Airdrop Hub Screen Opener

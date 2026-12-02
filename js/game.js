@@ -13426,14 +13426,7 @@ define("core/game", ["require", "exports", "gfx/renderer", "render/matchview", "
             this.stop();
             const save = this.getSave();
             const online = (_a = cfg.online) !== null && _a !== void 0 ? _a : null;
-            const uPower = (save && save.upgrades && save.upgrades.power) || (window.App && window.App.store && window.App.store.data && window.App.store.data.upgrades && window.App.store.data.upgrades.power) || 1;
-            const uStamina = (save && save.upgrades && save.upgrades.stamina) || (window.App && window.App.store && window.App.store.data && window.App.store.data.upgrades && window.App.store.data.upgrades.stamina) || 1;
-            const uKeeper = (save && save.upgrades && save.upgrades.keeper) || (window.App && window.App.store && window.App.store.data && window.App.store.data.upgrades && window.App.store.data.upgrades.keeper) || 1;
-            const boosts = Object.assign({}, types_js_3.NO_BOOSTS, {
-                shotPower: 1 + (uPower - 1) * 0.035,
-                staminaRegen: 1 + (uStamina - 1) * 0.04,
-                keeper: 1 + (uKeeper - 1) * 0.035
-            });
+            const boosts = Object.assign({}, types_js_3.NO_BOOSTS);
             const opts = {
                 difficulty: cfg.difficulty,
                 matchSeconds: Math.round(cfg.minutes * 60),

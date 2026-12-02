@@ -230,7 +230,7 @@
     if (typeof CharactersGLB !== "undefined" && !CharactersGLB.enabled) return;
     const loader = getLoader();
     if (!loader || !loader.loadGLB) return;
-    const urls = ['/assets/characters/footy10.glb?v=18.0.0-arcade', '/assets/characters/hoops23.glb?v=18.0.0-arcade', '/assets/characters/keeper1.glb?v=18.0.0-arcade'];
+    const urls = ['/assets/characters/footy10.glb?v=19.0.0-arcade', '/assets/characters/hoops23.glb?v=19.0.0-arcade', '/assets/characters/keeper1.glb?v=19.0.0-arcade'];
     urls.forEach(url => {
       if (!modelCache.has(url)) {
         modelCache.set(url, loader.loadGLB(url).catch(e => {
@@ -2227,7 +2227,7 @@
         } else {
           // 3D GLB Mode (Scaled to prominent, heroic, easily readable stature on mobile screens)
           if (isKeeper) {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=18.0.0-arcade', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/keeper1.glb?v=19.0.0-arcade', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2236,7 +2236,7 @@
             });
             list.push(inst);
           } else if (charSport === 'footy') {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=18.0.0-arcade', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/footy10.glb?v=19.0.0-arcade', {
               scale: 2.15,
               skin: c.skin,
               isFooty: true,
@@ -2245,7 +2245,7 @@
             });
             list.push(inst);
           } else {
-            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=18.0.0-arcade', {
+            const inst = new GLBCharacterInstance(c, '/assets/characters/hoops23.glb?v=19.0.0-arcade', {
               scale: 2.22,
               skin: c.skin,
               isFooty: false,
@@ -2605,7 +2605,7 @@
       st.setSubject(charId || 'footy', kitId || 'footy_classic', Object.assign({ autoRotate: false, hideShadow: o.hideShadow !== false }, o));
       // Ensure GLB model & kit atlas image finishes uploading
       const loader = getLoader();
-      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=18.0.0-arcade' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=18.0.0-arcade' : '/assets/characters/footy10.glb?v=18.0.0-arcade');
+      const url = (charId === 'keeper') ? '/assets/characters/keeper1.glb?v=19.0.0-arcade' : (charId === 'hoops' ? '/assets/characters/hoops23.glb?v=19.0.0-arcade' : '/assets/characters/footy10.glb?v=19.0.0-arcade');
       if (loader && loader.loadGLB) {
         const master = await loader.loadGLB(url);
         const m = (master && master.clone) ? master.clone() : master;
@@ -2766,7 +2766,7 @@
 
         const isFooty = nextChar === 'footy';
         const isKeeper = nextChar === 'keeper';
-        const url = isKeeper ? '/assets/characters/keeper1.glb?v=18.0.0-arcade' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=18.0.0-arcade' : '/assets/characters/footy10.glb?v=18.0.0-arcade');
+        const url = isKeeper ? '/assets/characters/keeper1.glb?v=19.0.0-arcade' : (nextChar === 'hoops' ? '/assets/characters/hoops23.glb?v=19.0.0-arcade' : '/assets/characters/footy10.glb?v=19.0.0-arcade');
 
         // Apply texture immediately if mapped
         const fakeSkin = { id: nextKit };
