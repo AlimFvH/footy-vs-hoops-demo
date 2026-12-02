@@ -3,8 +3,8 @@ import { GLTFLoader } from '../assets/vendor/three/GLTFLoader.js';
 import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
-const MODEL_VER = '19.0.0-arcade';
-const ATLAS_VER = '19.0.0-arcade';
+const MODEL_VER = '20.0.0-arcade';
+const ATLAS_VER = '20.0.0-arcade';
 
 const GLB_URLS = {
   footy: `/assets/characters/footy10.glb?v=${MODEL_VER}`,
@@ -99,6 +99,16 @@ class HeroStageController {
     this.activeClipName = '';
     this.curChar = 'footy';
     this.curKit = 'footy_classic';
+    this.rigBones = {};
+    this.stanceSavedQuats = {};
+    this._qRoot = new THREE.Quaternion();
+    this._qBonePW = new THREE.Quaternion();
+    this._qParentRel = new THREE.Quaternion();
+    this._qDeltaW = new THREE.Quaternion();
+    this._qLocal = new THREE.Quaternion();
+    this._axX = new THREE.Vector3(1, 0, 0);
+    this._axY = new THREE.Vector3(0, 1, 0);
+    this._axZ = new THREE.Vector3(0, 0, 1);
     this.rafId = 0;
     this.lastTs = 0;
     this.yaw = 0.22;
@@ -139,18 +149,18 @@ class HeroStageController {
       this.pmrem = new THREE.PMREMGenerator(this.renderer);
       const envTex = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       this.scene.environment = envTex;
-      this.scene.environmentIntensity = 0.42;
+      this.scene.environmentIntensity = 0.28;
 
-      this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
-      this.camera.position.set(0, 1.32, 3.85);
-      this.camera.lookAt(0, 0.94, 0);
+      this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 40);
+      this.camera.position.set(0, 1.32, 4.35);
+      this.camera.lookAt(0, 0.82, 0);
 
-      // 3-Point Studio + Stadium Lighting
-      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+      // High-Contrast 3-Point Portrait + Stadium Rim Lighting (bright eye catchlights, sculpted kit contrast)
+      const hemi = new THREE.HemisphereLight(0xeef4ff, 0x111827, 0.78);
       this.scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.25);
-      keyLight.position.set(2.4, 4.2, 3.1);
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.35);
+      keyLight.position.set(2.3, 3.1, 3.6);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
       keyLight.shadow.camera.near = 0.5;
@@ -162,39 +172,39 @@ class HeroStageController {
       keyLight.shadow.bias = -0.0005;
       this.scene.add(keyLight);
 
-      this.fillLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
-      this.fillLight.position.set(-2.6, 2.2, 2.4);
+      this.fillLight = new THREE.DirectionalLight(0xdbeafe, 0.92);
+      this.fillLight.position.set(-2.4, 1.45, 3.2);
       this.scene.add(this.fillLight);
 
-      this.rimLight = new THREE.SpotLight(0x00f0ff, 5.2, 12, Math.PI * 0.34, 0.65, 1.2);
-      this.rimLight.position.set(-1.6, 2.7, -2.5);
+      this.rimLight = new THREE.SpotLight(0x00f0ff, 6.2, 12, Math.PI * 0.36, 0.6, 1.2);
+      this.rimLight.position.set(-1.7, 2.8, -2.4);
       this.rimLight.target.position.set(0, 1.0, 0);
       this.scene.add(this.rimLight);
       this.scene.add(this.rimLight.target);
 
-      this.rimWarm = new THREE.PointLight(0xffffff, 1.1, 7);
-      this.rimWarm.position.set(1.8, 1.6, -2.0);
+      this.rimWarm = new THREE.PointLight(0xffffff, 1.25, 7);
+      this.rimWarm.position.set(1.9, 1.7, -2.0);
       this.scene.add(this.rimWarm);
 
-      // 3D Arena Pedestal Assembly
+      // Compact Crisp 3D Arena Pedestal (never clips at frame borders)
       this.podiumGroup = new THREE.Group();
       this.scene.add(this.podiumGroup);
 
       this.turfTex = makeTurfCanvasTexture();
       this.courtTex = makeCourtCanvasTexture();
 
-      const plinthGeo = new THREE.CylinderGeometry(1.06, 1.16, 0.14, 48);
+      const plinthGeo = new THREE.CylinderGeometry(0.84, 0.92, 0.12, 48);
       const plinthMat = new THREE.MeshStandardMaterial({
         color: 0x0b1222,
         roughness: 0.32,
         metalness: 0.82
       });
       this.plinth = new THREE.Mesh(plinthGeo, plinthMat);
-      this.plinth.position.y = -0.075;
+      this.plinth.position.y = -0.065;
       this.plinth.receiveShadow = true;
       this.podiumGroup.add(this.plinth);
 
-      const deckGeo = new THREE.CylinderGeometry(0.96, 0.98, 0.025, 48);
+      const deckGeo = new THREE.CylinderGeometry(0.76, 0.78, 0.025, 48);
       this.deckMat = new THREE.MeshStandardMaterial({
         map: this.turfTex,
         roughness: 0.72,
@@ -205,18 +215,18 @@ class HeroStageController {
       this.deck.receiveShadow = true;
       this.podiumGroup.add(this.deck);
 
-      const ringGeo = new THREE.TorusGeometry(1.02, 0.022, 12, 64);
+      const ringGeo = new THREE.TorusGeometry(0.81, 0.02, 12, 64);
       this.ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
       this.neonRing = new THREE.Mesh(ringGeo, this.ringMat);
       this.neonRing.rotation.x = Math.PI * 0.5;
       this.neonRing.position.y = 0.004;
       this.podiumGroup.add(this.neonRing);
 
-      const haloGeo = new THREE.RingGeometry(1.02, 1.24, 48);
+      const haloGeo = new THREE.RingGeometry(0.81, 0.95, 48);
       this.haloMat = new THREE.MeshBasicMaterial({
         color: 0x00f0ff,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.24,
         side: THREE.DoubleSide
       });
       this.haloRing = new THREE.Mesh(haloGeo, this.haloMat);
@@ -225,8 +235,8 @@ class HeroStageController {
       this.podiumGroup.add(this.haloRing);
 
       // Rotating segmented accent arc around the podium
-      const arcGeo = new THREE.RingGeometry(1.13, 1.175, 48, 1, 0, Math.PI * 0.45);
-      this.arcMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+      const arcGeo = new THREE.RingGeometry(0.88, 0.92, 48, 1, 0, Math.PI * 0.45);
+      this.arcMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
       this.arcMesh = new THREE.Mesh(arcGeo, this.arcMat);
       this.arcMesh.rotation.x = -Math.PI * 0.5;
       this.arcMesh.position.y = 0.005;
@@ -408,15 +418,24 @@ class HeroStageController {
     this.applyKitToModel(cloned, targetChar, targetKit, tex);
     cloned.rotation.y = 0;
     this.currentModel = cloned;
+    this.rigBones = {};
+    this.stanceSavedQuats = {};
+    cloned.traverse((o) => {
+      if (o.isBone && o.name) {
+        this.rigBones[o.name] = o;
+        this.rigBones[o.name.replace(/[^a-zA-Z0-9]/g, '')] = o;
+      }
+    });
     this.charRoot.add(cloned);
 
-    // Setup AnimationMixer with smooth blending BEFORE measuring bounds so pose is grounded in Idle
+    // Setup AnimationMixer with smooth blending BEFORE measuring bounds so pose is grounded
     this.mixer = new THREE.AnimationMixer(cloned);
     for (const clip of (gltf.animations || [])) {
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
     this.playAnim('Idle', { loop: true, fade: 0 });
     this.mixer.update(0.016);
+    this.applyHeroStanceOverlay(0.016);
     cloned.updateMatrixWorld(true);
 
     // Normalize scale & center cleanly on pedestal origin (0, 0, 0)
@@ -467,6 +486,10 @@ class HeroStageController {
     const fade = opts.fade !== undefined ? opts.fade : 0.16;
 
     clearTimeout(this.oneShotReturnTimer);
+    if (found.name !== 'Idle') {
+      this.restoreStanceQuats();
+      this.stanceSavedQuats = {};
+    }
     next.reset();
     next.setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1);
     next.clampWhenFinished = !isLoop;
@@ -490,6 +513,121 @@ class HeroStageController {
     return true;
   }
 
+  rotateBoneRootSpace(bone, axisVec, angleRad) {
+    if (!bone || !bone.parent || !this.charRoot || Math.abs(angleRad) < 1e-4) return;
+    this.charRoot.updateMatrixWorld(true);
+    this.charRoot.getWorldQuaternion(this._qRoot);
+    bone.parent.getWorldQuaternion(this._qBonePW);
+    this._qParentRel.copy(this._qRoot).invert().multiply(this._qBonePW);
+    this._qDeltaW.setFromAxisAngle(axisVec, angleRad);
+    this._qLocal.copy(this._qParentRel).invert().multiply(this._qDeltaW).multiply(this._qParentRel);
+    bone.quaternion.premultiply(this._qLocal);
+    bone.updateMatrixWorld(true);
+  }
+
+  restoreStanceQuats() {
+    if (!this.stanceSavedQuats || !this.rigBones) return;
+    for (const key in this.stanceSavedQuats) {
+      const bone = this.rigBones[key];
+      if (bone) bone.quaternion.copy(this.stanceSavedQuats[key]);
+    }
+  }
+
+  _poseBone(key) {
+    const bone = this.rigBones && this.rigBones[key];
+    if (!bone) return null;
+    if (!this.stanceSavedQuats[key]) {
+      this.stanceSavedQuats[key] = bone.quaternion.clone();
+    } else {
+      this.stanceSavedQuats[key].copy(bone.quaternion);
+    }
+    return bone;
+  }
+
+  applyHeroStanceOverlay(nowSec) {
+    if (!this.currentModel || !this.rigBones || (this.activeClipName && this.activeClipName !== 'Idle')) return;
+    const isHoops = (this.curChar === 'hoops');
+    const breath = Math.sin(nowSec * 2.1);
+
+    // Capture post-mixer quats cleanly before applying pose once per frame
+    const body = this._poseBone('Body');
+    const torso = this._poseBone('Torso');
+    const chest = this._poseBone('Chest');
+    const head = this._poseBone('Head');
+    const upLegL = this._poseBone('UpperLegL');
+    const loLegL = this._poseBone('LowerLegL');
+    const footL = this._poseBone('FootL');
+    const upLegR = this._poseBone('UpperLegR');
+    const loLegR = this._poseBone('LowerLegR');
+    const footR = this._poseBone('FootR');
+    const upArmL = this._poseBone('UpperArmL');
+    const loArmL = this._poseBone('LowerArmL');
+    const upArmR = this._poseBone('UpperArmR');
+    const loArmR = this._poseBone('LowerArmR');
+
+    // 3/4 Heroic Stance: rotate Body root so pelvis+legs turn together smoothly, lock eyes on viewer
+    if (body) this.rotateBoneRootSpace(body, this._axY, isHoops ? -0.22 : 0.24);
+    if (torso) this.rotateBoneRootSpace(torso, this._axX, -0.035 + breath * 0.012);
+    if (chest) {
+      this.rotateBoneRootSpace(chest, this._axX, -0.04 + breath * 0.014);
+      this.rotateBoneRootSpace(chest, this._axY, isHoops ? 0.06 : -0.06);
+    }
+    if (head) {
+      this.rotateBoneRootSpace(head, this._axY, isHoops ? 0.16 : -0.18);
+      this.rotateBoneRootSpace(head, this._axX, -0.075 - breath * 0.008);
+    }
+
+    // Natural shoulder-width athletic stagger (eliminates stiff wide straddle)
+    if (upLegL) {
+      this.rotateBoneRootSpace(upLegL, this._axZ, -0.095);
+      this.rotateBoneRootSpace(upLegL, this._axX, isHoops ? 0.07 : -0.14);
+    }
+    if (loLegL) this.rotateBoneRootSpace(loLegL, this._axX, isHoops ? 0.06 : 0.22);
+    if (footL) {
+      this.rotateBoneRootSpace(footL, this._axX, isHoops ? -0.13 : -0.08);
+      this.rotateBoneRootSpace(footL, this._axY, 0.12);
+    }
+    if (upLegR) {
+      this.rotateBoneRootSpace(upLegR, this._axZ, 0.095);
+      this.rotateBoneRootSpace(upLegR, this._axX, isHoops ? -0.14 : 0.07);
+    }
+    if (loLegR) this.rotateBoneRootSpace(loLegR, this._axX, isHoops ? 0.22 : 0.06);
+    if (footR) {
+      this.rotateBoneRootSpace(footR, this._axX, isHoops ? -0.08 : -0.13);
+      this.rotateBoneRootSpace(footR, this._axY, -0.10);
+    }
+
+    // Natural athletic portrait arms beside outer thighs (broad shoulders, downward relaxed hands)
+    if (upArmL) {
+      this.rotateBoneRootSpace(upArmL, this._axZ, -0.04);
+      this.rotateBoneRootSpace(upArmL, this._axX, 0.04);
+    }
+    if (loArmL) {
+      this.rotateBoneRootSpace(loArmL, this._axX, isHoops ? 0.14 : 0.22);
+      this.rotateBoneRootSpace(loArmL, this._axZ, 0.05);
+    }
+    if (upArmR) {
+      this.rotateBoneRootSpace(upArmR, this._axZ, 0.04);
+      this.rotateBoneRootSpace(upArmR, this._axX, 0.04);
+    }
+    if (loArmR) {
+      this.rotateBoneRootSpace(loArmR, this._axX, isHoops ? 0.22 : 0.14);
+      this.rotateBoneRootSpace(loArmR, this._axZ, -0.05);
+    }
+
+    // Subtle natural finger curl (never hyper-curled forward toward belly)
+    const fingers = ['Index', 'Middle', 'Ring', 'Pinky'];
+    for (let i = 0; i < fingers.length; i++) {
+      const f = fingers[i];
+      for (const side of ['L', 'R']) {
+        const j1 = this._poseBone(f + '1' + side);
+        const j2 = this._poseBone(f + '2' + side);
+        if (j1) j1.quaternion.multiply(this._qDeltaW.setFromAxisAngle(this._axX, -0.14));
+        if (j2) j2.quaternion.multiply(this._qDeltaW.setFromAxisAngle(this._axX, -0.18));
+      }
+    }
+  }
+
   resize(containerEl) {
     if (!this.renderer || !containerEl) return;
     const rect = containerEl.getBoundingClientRect();
@@ -499,13 +637,13 @@ class HeroStageController {
     const aspect = w / h;
     this.camera.aspect = aspect;
     if (aspect < 0.85) {
-      this.camera.fov = 38;
-      this.camera.position.set(0, 1.42, Math.min(5.55, Math.max(3.95, 3.25 / Math.max(0.56, aspect))));
-      this.camera.lookAt(0, 0.92, 0);
+      this.camera.fov = 36;
+      this.camera.position.set(0, 1.32, Math.min(5.2, Math.max(4.15, 3.05 / Math.max(0.56, aspect))));
+      this.camera.lookAt(0, 0.82, 0);
     } else {
       this.camera.fov = 33;
-      this.camera.position.set(0, 1.38, 4.18);
-      this.camera.lookAt(0, 0.92, 0);
+      this.camera.position.set(0, 1.32, 4.35);
+      this.camera.lookAt(0, 0.82, 0);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -572,7 +710,11 @@ class HeroStageController {
         this.podiumGroup.rotation.y = this.yaw * 0.25;
         if (this.arcMesh) this.arcMesh.rotation.z += dt * 0.65;
       }
-      if (this.mixer) this.mixer.update(dt);
+      if (this.mixer) {
+        this.restoreStanceQuats();
+        this.mixer.update(dt);
+        this.applyHeroStanceOverlay(now * 0.001);
+      }
       if (this.renderer && this.scene && this.camera) {
         this.renderer.render(this.scene, this.camera);
       }

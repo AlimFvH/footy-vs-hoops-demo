@@ -15372,3 +15372,149 @@ button:active, .btn:active, .fvh-pill:active, .fvh-nav-item:active {
   padding: 4px !important;
   font-size: 11px !important;
 }
+
+/* ============================================================================
+   v20.0 POLISH: UNCLIPPED STAGE, SYMMETRICAL VS BAR, NO BOTTOM NAV, 3D POSTERS
+   ============================================================================ */
+
+/* 1. Unclipped Open 3D Stage on Main Menu (spans underneath side docks smoothly) */
+.fvh-arcade-side {
+  z-index: 8 !important;
+}
+
+.fvh-hero-stage.solo-stage.compact.fvh-arc-center-stage {
+  z-index: 3 !important;
+  overflow: visible !important;
+}
+
+.fvh-style-a-menu .solo-avatar-box.fvh-open-arena-stage.fvh-arc-open-hero {
+  width: calc(100% + 148px) !important;
+  margin-left: -74px !important;
+  margin-right: -74px !important;
+  pointer-events: none !important;
+}
+
+.fvh-style-a-menu .solo-avatar-box.fvh-arc-open-hero .fvh-wardrobe-3d-canvas {
+  pointer-events: auto !important;
+}
+
+@media (min-width: 780px) {
+  .fvh-style-a-menu .solo-avatar-box.fvh-open-arena-stage.fvh-arc-open-hero {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+}
+
+/* Smooth Twilight Crowd-to-Turf horizon transition */
+.fvh-arc-turf {
+  border-top: 3px solid rgba(74, 222, 128, 0.85) !important;
+  box-shadow: inset 0 18px 34px rgba(187, 247, 208, 0.25), 0 -16px 40px rgba(21, 128, 61, 0.45) !important;
+}
+
+/* 2. Symmetrical Aligned VS Rivalry Ribbon (never clips balls or shifts VS badge) */
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 5px !important;
+  width: 288px !important;
+  max-width: calc(100vw - 24px) !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+  left: auto !important;
+  transform: none !important;
+  padding: 5px 6px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  z-index: 9 !important;
+}
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side {
+  width: 100% !important;
+  height: 28px !important;
+  min-width: 0 !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border-radius: 9px !important;
+  border: 2px solid rgba(255, 255, 255, 0.14) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side.footy.active {
+  border-color: #4ade80 !important;
+}
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side.hoops.active {
+  border-color: #fb923c !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  white-space: nowrap !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0 !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-name {
+  font-size: 9.5px !important;
+  line-height: 1 !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-role-tag {
+  font-size: 8px !important;
+  padding: 1.5px 4px !important;
+  line-height: 1 !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rivalry-center-badge {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-team-switch-btn {
+  width: 28px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 3. Mode Select Real 3D Action Poster Images */
+.fvh-poster-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 4. Remove Bottom Nav Bar Padding & Element Across Every Screen */
+.screen.solid.page-screen,
+.screen.solid.page-screen.has-nav {
+  padding-bottom: 24px !important;
+}
+
+.fvh-bottom-nav,
+.screen .fvh-bottom-nav,
+.screen.solid.page-screen .fvh-bottom-nav {
+  display: none !important;
+}

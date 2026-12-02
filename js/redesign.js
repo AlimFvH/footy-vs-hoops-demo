@@ -2628,40 +2628,11 @@
   // ==========================================
 
   function createSharedBottomNav(activeTab, app) {
-    var nav = document.createElement('nav');
-    var curChar = (app && app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
-    var isFooty = (curChar === 'footy');
-    nav.className = 'fvh-bottom-nav ' + curChar;
-
-    var primaryItems = [
-      { id: 'menu', icon: getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 22), label: tr('tabHome') },
-      { id: 'characters', icon: getUiIconSvg('jersey', 22), label: tr('tabInventory') },
-      { id: 'shop', icon: getUiIconSvg('nav_shop', 22), label: tr('tabShop') },
-      { id: 'quests', icon: getUiIconSvg('nav_quests', 22), label: tr('tabQuests') },
-      { id: 'profile', icon: getUiIconSvg('profile', 22), label: tr('profile') }
-    ];
-
-    primaryItems.forEach(function (it) {
-      var btn = document.createElement('button');
-      var isActive = (it.id === activeTab) ||
-        (it.id === 'characters' && (activeTab === 'inventory' || activeTab === 'wardrobe')) ||
-        (it.id === 'menu' && (activeTab === 'home' || activeTab === 'menu'));
-      btn.className = 'fvh-nav-item' + (isActive ? ' active' : '');
-      btn.setAttribute('type', 'button');
-      btn.setAttribute('aria-label', it.label);
-      btn.innerHTML =
-        '<span class="fvh-nav-icon">' + it.icon + '</span>' +
-        '<span class="fvh-nav-label">' + it.label + '</span>';
-      btn.onclick = function () {
-        if (!isActive) {
-          app.audio.play('click');
-          app.go(it.id);
-        }
-      };
-      nav.appendChild(btn);
-    });
-
-    return nav;
+    // Bottom tab bar completely removed across all screens (Menu has direct dock tiles; inner screens use header Back button)
+    var placeholder = document.createElement('div');
+    placeholder.style.display = 'none';
+    placeholder.setAttribute('aria-hidden', 'true');
+    return placeholder;
   }
 
 
@@ -6219,13 +6190,11 @@
 
     function updateWalletUI() {
       var coins = (app.store && app.store.data && app.store.data.coins) || 0;
-      var stars = (app.store && app.store.data && app.store.data.stars) || 0;
       walletBox.innerHTML =
         '<div style="display:flex;align-items:center;gap:6px;">' +
         '  <button class="fvh-wallet-pill gold" style="cursor:pointer;" title="' + tr('catCoins') + '">' +
         getFvhCoinSvg('inline') + ' <span>' + coins.toLocaleString() + '</span>' +
         '  </button>' +
-        (stars > 0 ? ('<span class="fvh-wallet-pill star">⭐ ' + stars.toLocaleString() + '</span>') : '') +
         '</div>';
       var btn = walletBox.querySelector('.fvh-wallet-pill.gold');
       if (btn) {
@@ -7257,10 +7226,10 @@
     athletes.push(myEntry);
 
     var fallbackRivals = [
-      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=19.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=19.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=19.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=19.0.0-arcade', isCurrentUser: false }
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=20.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=20.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=20.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=20.0.0-arcade', isCurrentUser: false }
     ];
     fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
@@ -9453,28 +9422,10 @@
     lobbyHero.className = 'fvh-mode-lobby-hero ' + selSport;
 
     function getArenaPosterArtSvg(spKey) {
-      if (spKey === 'hoops') {
-        return '<svg class="fvh-poster-art-svg" viewBox="0 0 180 110" xmlns="http://www.w3.org/2000/svg">' +
-          '<defs><radialGradient id="bbBgG" cx="50%" cy="38%" r="68%"><stop offset="0%" stop-color="#fde047" stop-opacity="0.35"/><stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/></radialGradient></defs>' +
-          '<rect width="180" height="110" fill="url(#bbBgG)"/>' +
-          '<rect x="70" y="10" width="76" height="48" rx="7" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="3"/>' +
-          '<rect x="92" y="24" width="32" height="22" rx="3" fill="none" stroke="#fb923c" stroke-width="2.5"/>' +
-          '<ellipse cx="108" cy="48" rx="18" ry="4.5" fill="none" stroke="#f97316" stroke-width="3.5"/>' +
-          '<path d="M92 50l6 20h20l6-20" fill="none" stroke="#f8fafc" stroke-width="2" stroke-dasharray="4 3"/>' +
-          '<circle cx="62" cy="64" r="27" fill="#ea580c" stroke="#080d1a" stroke-width="3.5"/>' +
-          '<circle cx="55" cy="56" r="19" fill="#fb923c" opacity="0.5"/>' +
-          '<path d="M35 64h54M62 37v54M44 44c10 12 10 28 0 40M80 44c-10 12-10 28 0 40" fill="none" stroke="#080d1a" stroke-width="2.5"/>' +
-          '</svg>';
-      }
-      return '<svg class="fvh-poster-art-svg" viewBox="0 0 180 110" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs><radialGradient id="fbBgG" cx="50%" cy="38%" r="68%"><stop offset="0%" stop-color="#86efac" stop-opacity="0.35"/><stop offset="100%" stop-color="#064e3b" stop-opacity="0"/></radialGradient></defs>' +
-        '<rect width="180" height="110" fill="url(#fbBgG)"/>' +
-        '<path d="M40 58V18h100v40" fill="rgba(255,255,255,0.1)" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>' +
-        '<path d="M52 22v34M72 22v34M92 22v34M112 22v34M130 22v34M42 36h96" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>' +
-        '<circle cx="90" cy="66" r="27" fill="#ffffff" stroke="#080d1a" stroke-width="3.5"/>' +
-        '<polygon points="90,54 100,62 96,74 84,74 80,62" fill="#0f172a"/>' +
-        '<path d="M90 54V39M100 62l14-6M96 74l10 12M84 74L74 86M80 62l-14-6" stroke="#0f172a" stroke-width="2.5"/>' +
-        '</svg>';
+      var imgUrl = (spKey === 'hoops')
+        ? 'assets/ui/mode_hoops_poster.png?v=20.0.0-arcade'
+        : 'assets/ui/mode_footy_poster.png?v=20.0.0-arcade';
+      return '<img class="fvh-poster-art-img" src="' + imgUrl + '" alt="' + escapeHtml(spKey) + '" />';
     }
 
     function renderLobbyHero() {
