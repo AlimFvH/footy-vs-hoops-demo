@@ -13327,688 +13327,1378 @@ button:active, .btn:active, .fvh-pill:active, .fvh-nav-item:active {
 }
 
 /* ============================================================================
-   v17.0 PRO ARENA 27 — RADICAL OBSIDIAN & VOLT/BLAZE UI OVERHAUL
+   v18.0 STYLE A — BRAWL ARCADE 3D STADIUM UI OVERHAUL
+   Cohesive open-air twilight stadium, beveled glossy #080d1a cartoon buttons,
+   cobalt cards, golden Play CTAs, zero crooked or wrapping inner tabs.
    ============================================================================ */
 
-/* 1. Global Deep Carbon Obsidian Canvas & Architectural Stadium Grid */
-body,
-.screen.menu-bg,
+/* --- Base Surface Palette for Style A --- */
+.screen.menu-bg.fvh-style-a-menu,
 .screen.solid.page-screen {
-  background:
-    radial-gradient(900px 440px at 22% -8%, rgba(198, 255, 0, 0.11) 0%, transparent 62%),
-    radial-gradient(760px 380px at 88% 10%, rgba(255, 85, 0, 0.08) 0%, transparent 58%),
-    linear-gradient(125deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(180deg, #050609 0%, #090b10 55%, #050608 100%) !important;
-  background-size: 100% 100%, 100% 100%, 34px 34px, 100% 100% !important;
+  background: radial-gradient(circle at 50% 18%, #25418f 0%, #132356 54%, #091334 100%) !important;
   color: #f8fafc !important;
 }
-.screen,
-.screen.solid.page-screen,
-.screen.menu-bg {
-  animation: none !important;
-  transform: none !important;
+
+.screen.menu-bg.fvh-style-a-menu::before,
+.screen.menu-bg.fvh-style-a-menu::after {
+  display: none !important;
 }
 
-.screen.menu-bg {
-  padding: 10px 12px 92px !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 10px !important;
+.screen.menu-bg.fvh-style-a-menu {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  min-height: 100dvh !important;
+  padding: 0 !important;
 }
 
-/* 2. Minimal Capsule Broadcast Top HUD */
-.fvh-topbar {
-  width: 100% !important;
-  max-width: 1120px !important;
-  padding: 7px 10px !important;
-  border-radius: 14px !important;
-  background: rgba(14, 16, 23, 0.92) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(16px) !important;
-}
-.fvh-topbar-brand .logo-text {
-  font-weight: 900 !important;
-  letter-spacing: 0.7px !important;
-  font-style: italic !important;
-  color: #ffffff !important;
-}
-.fvh-topbar-brand .logo-text .dot {
-  color: #c6ff00 !important;
-}
-.fvh-topbar-stats #fvh-btn-coins.fvh-pill.gold {
-  background: rgba(250, 204, 21, 0.14) !important;
-  border: 1px solid rgba(250, 204, 21, 0.45) !important;
-  border-radius: 10px !important;
-  color: #fef08a !important;
-  box-shadow: none !important;
-}
-.fvh-coin-plus {
-  background: #c6ff00 !important;
-  color: #050608 !important;
-  border-radius: 4px !important;
-  box-shadow: none !important;
-}
-.fvh-pill.icon-only,
-.fvh-pill.fvh-btn-topbar-profile {
-  border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-}
-.fvh-profile-lvl {
-  color: #c6ff00 !important;
-  font-weight: 900 !important;
+/* Override specificity of ".screen.menu-bg > *" so backdrop stays fixed fullscreen */
+.screen.menu-bg.fvh-style-a-menu > .fvh-arcade-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
 }
 
-/* 3. Responsive Home Grid (Mobile Stack + True Widescreen Desktop Split Lobby) */
-.fvh-home-grid {
-  width: 100%;
-  max-width: 520px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0 auto;
-}
-@media (min-width: 860px) {
-  .screen.menu-bg {
-    padding: 14px 24px 96px !important;
-    gap: 18px !important;
-  }
-  .fvh-home-grid {
-    max-width: 1120px;
-    display: grid;
-    grid-template-columns: 1.12fr 0.88fr;
-    gap: 24px;
-    align-items: center;
-    margin-top: 6px;
-  }
+.screen.menu-bg.fvh-style-a-menu > *:not(.fvh-arcade-backdrop) {
+  position: relative !important;
+  z-index: 5 !important;
 }
 
-/* 4. Open-Air Full-Bleed 3D Stage (NO Dark Blue Cramped Wall!) */
-.fvh-hero-stage.solo-stage.compact {
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-}
-.fvh-hero-card.solo-hero-compact {
-  background:
-    radial-gradient(ellipse 85% 68% at 50% 48%, rgba(198, 255, 0, 0.11) 0%, rgba(14, 16, 23, 0.45) 58%, rgba(10, 12, 18, 0.88) 100%) !important;
-  border: 1px solid rgba(198, 255, 0, 0.22) !important;
-  border-radius: 18px !important;
-  padding: 10px 10px 8px !important;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-}
-.fvh-hero-card.solo-hero-compact.hoops {
-  background:
-    radial-gradient(ellipse 85% 68% at 50% 48%, rgba(255, 85, 0, 0.13) 0%, rgba(18, 12, 10, 0.45) 58%, rgba(10, 10, 14, 0.88) 100%) !important;
-  border-color: rgba(255, 85, 0, 0.28) !important;
-}
-.fvh-hero-card.solo-hero-compact::after {
-  left: 0 !important;
-  right: auto !important;
-  width: 45% !important;
-  height: 3px !important;
-  border-radius: 0 4px 4px 0 !important;
-  background: linear-gradient(90deg, #c6ff00, #00f59b, transparent) !important;
-}
-.fvh-hero-card.solo-hero-compact.hoops::after {
-  background: linear-gradient(90deg, #ff5500, #ffc400, transparent) !important;
-}
-
-.fvh-open-arena-stage {
-  width: 100%;
-  height: clamp(238px, 34vh, 320px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  margin: 2px 0;
-}
-@media (min-width: 860px) {
-  .fvh-open-arena-stage {
-    height: clamp(360px, 52vh, 460px);
-  }
-}
-
-.fvh-hero-spotlight {
-  background: radial-gradient(ellipse at 50% 10%, rgba(198, 255, 0, 0.24) 0%, rgba(0, 245, 155, 0.07) 48%, transparent 76%) !important;
-}
-.fvh-hero-card.hoops .fvh-hero-spotlight {
-  background: radial-gradient(ellipse at 50% 10%, rgba(255, 85, 0, 0.28) 0%, rgba(255, 196, 0, 0.08) 48%, transparent 76%) !important;
-}
-.fvh-hero-podium-disc {
-  width: 190px !important;
-  height: 112px !important;
-  background: radial-gradient(circle, rgba(198, 255, 0, 0.28) 0%, rgba(0, 245, 155, 0.08) 56%, transparent 75%) !important;
-  border: 2px solid rgba(198, 255, 0, 0.52) !important;
-  box-shadow: 0 0 28px rgba(198, 255, 0, 0.25) !important;
-}
-.fvh-hero-card.hoops .fvh-hero-podium-disc {
-  background: radial-gradient(circle, rgba(255, 85, 0, 0.3) 0%, rgba(255, 196, 0, 0.09) 56%, transparent 75%) !important;
-  border-color: rgba(255, 85, 0, 0.58) !important;
-  box-shadow: 0 0 28px rgba(255, 85, 0, 0.28) !important;
-}
-
-/* Broadcast VS Ribbon */
-.fvh-rivalry-bar-symmetrical .fvh-rival-side {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 9px !important;
-  padding: 5px 7px !important;
-}
-.fvh-rivalry-bar-symmetrical .fvh-rival-side.footy.active {
-  background: rgba(198, 255, 0, 0.11) !important;
-  border-color: rgba(198, 255, 0, 0.4) !important;
-}
-.fvh-rivalry-bar-symmetrical .fvh-rival-side.hoops.active {
-  background: rgba(255, 85, 0, 0.13) !important;
-  border-color: rgba(255, 85, 0, 0.45) !important;
-}
-.fvh-rival-side.footy.active .fvh-rival-role-tag {
-  background: #c6ff00 !important;
-  color: #050608 !important;
-  border-radius: 4px !important;
-}
-.fvh-rival-side.hoops.active .fvh-rival-role-tag {
-  background: #ff5500 !important;
-  color: #ffffff !important;
-  border-radius: 4px !important;
-}
-.fvh-team-switch-btn {
-  background: #141720 !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  border-radius: 8px !important;
-  font-style: italic !important;
-}
-
-/* Floating Right Utility Rail inside Open 3D Stage */
-.fvh-hero-side-rail {
+/* --- Open Twilight Stadium Backdrop (Menu) --- */
+.fvh-arc-sky {
   position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  inset: 0 0 28% 0;
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 22%, rgba(96, 165, 250, 0.36) 0%, rgba(45, 58, 148, 0.22) 52%, transparent 82%),
+    linear-gradient(180deg, #1a164a 0%, #1e3b94 48%, #2b5bc4 100%);
 }
-.fvh-rail-btn {
+
+.fvh-arc-floodlight {
+  position: absolute;
+  top: -12%;
+  width: 60%;
+  height: 75%;
+  pointer-events: none;
+  filter: blur(24px);
+  opacity: 0.72;
+}
+
+.fvh-arc-floodlight.left {
+  left: -10%;
+  background: radial-gradient(ellipse at 35% 18%, rgba(167, 243, 208, 0.45), rgba(56, 189, 248, 0.16) 55%, transparent 78%);
+  transform: rotate(18deg);
+}
+
+.fvh-arc-floodlight.right {
+  right: -10%;
+  background: radial-gradient(ellipse at 65% 18%, rgba(254, 240, 138, 0.44), rgba(251, 146, 60, 0.16) 55%, transparent 78%);
+  transform: rotate(-18deg);
+}
+
+.fvh-arc-crowd-band {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: 48%;
+  height: 22%;
+  background:
+    radial-gradient(circle at 12% 38%, rgba(255,255,255,0.5) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 26% 52%, rgba(250,204,21,0.55) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 41% 34%, rgba(56,189,248,0.55) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 59% 48%, rgba(255,255,255,0.5) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 74% 36%, rgba(251,146,60,0.6) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 88% 54%, rgba(134,239,172,0.55) 0 2.2px, transparent 3.2px),
+    linear-gradient(180deg, rgba(16, 26, 68, 0.78) 0%, #0b163b 72%, #061028 100%);
+  border-top: 3px solid rgba(125, 185, 255, 0.28);
+  box-shadow: 0 -10px 30px rgba(56, 189, 248, 0.2);
+}
+
+.fvh-arc-turf {
+  position: absolute;
+  left: -16%;
+  right: -16%;
+  bottom: -6%;
+  height: 40%;
+  border-radius: 52% 52% 0 0 / 54px 54px 0 0;
+  border-top: 3.5px solid #4ade80;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.055) 0 40px, transparent 40px 80px),
+    radial-gradient(ellipse 75% 65% at 50% 16%, rgba(134, 239, 172, 0.36), transparent 65%),
+    linear-gradient(180deg, #22c55e 0%, #15803d 42%, #065f46 100%);
+  box-shadow: inset 0 12px 28px rgba(187, 247, 208, 0.26), 0 -8px 32px rgba(22, 163, 74, 0.42);
+}
+
+/* --- Main Menu Top HUD (fvh-arc-topbar) --- */
+.fvh-topbar.fvh-arc-topbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  margin: 0 auto !important;
+  padding: max(8px, env(safe-area-inset-top)) 10px 4px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  flex-shrink: 0;
+}
+
+.fvh-arc-top-left,
+.fvh-topbar-stats.fvh-arc-top-right {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 54px;
-  padding: 7px 4px;
-  border-radius: 11px;
-  background: rgba(12, 14, 20, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e2e8f0;
-  font-size: 9.5px;
-  font-weight: 800;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fvh-pill.fvh-arc-lvl-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 40px !important;
+  padding: 3px 10px 3px 4px !important;
+  border-radius: 14px !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #2949a3 0%, #162b68 100%) !important;
+  box-shadow: 0 3.5px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.3) !important;
+  color: #ffffff !important;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
-  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
 }
-.fvh-rail-btn:hover {
-  transform: translateX(-2px);
-  border-color: rgba(255, 255, 255, 0.32);
-}
-.fvh-rail-btn:active {
-  transform: scale(0.94);
-}
-.fvh-rail-btn.primary {
-  background: rgba(198, 255, 0, 0.16);
-  border-color: rgba(198, 255, 0, 0.55);
-  color: #d8ff4f;
-}
-.fvh-hero-card.hoops .fvh-rail-btn.primary {
-  background: rgba(255, 85, 0, 0.18);
-  border-color: rgba(255, 85, 0, 0.6);
-  color: #ffb888;
-}
-.fvh-rail-ico {
+
+.fvh-arc-star-badge {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  margin-left: -2px;
+}
+
+.fvh-arc-star-badge .fvh-profile-lvl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  text-shadow: 0 1.5px 0 #080d1a, -1px -1px 0 #080d1a, 1px -1px 0 #080d1a, -1px 1px 0 #080d1a, 1px 1px 0 #080d1a;
   line-height: 1;
 }
-.fvh-rail-lbl {
-  white-space: nowrap;
-  letter-spacing: 0.2px;
-}
 
-/* Kit Footer Strip inside Stage */
-.fvh-equipped-preview-bar {
-  background: rgba(10, 12, 17, 0.82) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 10px !important;
-  padding: 6px 10px !important;
-  margin-top: 4px !important;
-}
-.fvh-equipped-kit-info {
-  gap: 6px !important;
-  font-size: 12px !important;
-}
-.fvh-kit-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #c6ff00;
-  box-shadow: 0 0 8px #c6ff00;
-  flex-shrink: 0;
-}
-.fvh-hero-card.hoops .fvh-kit-dot {
-  background: #ff5500;
-  box-shadow: 0 0 8px #ff5500;
-}
-.fvh-kit-prefix {
-  font-size: 10px;
-  font-weight: 900;
-  color: #94a3b8;
-  letter-spacing: 0.6px;
-}
-.fvh-kit-swap-hint {
-  font-size: 10.5px;
-  font-weight: 900;
-  color: #c6ff00;
-  letter-spacing: 0.4px;
-}
-.fvh-hero-card.hoops .fvh-kit-swap-hint {
-  color: #ff7a33;
-}
-
-/* 5. Command Column & Hyper-Contrast Solid PLAY Launcher */
-.fvh-command-column {
-  width: 100%;
+.fvh-topbar-name-lvl {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-}
-.fvh-action-deck {
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-}
-.fvh-btn-play-hero,
-.screen.menu-bg .fvh-btn-play-hero.footy {
-  width: 100% !important;
-  border-radius: 14px !important;
-  padding: 14px 18px !important;
-  background: linear-gradient(125deg, #d8ff2e 0%, #b5f000 100%) !important;
-  border: 1px solid #ebff85 !important;
-  box-shadow:
-    0 5px 0 #7ea800,
-    0 16px 34px rgba(198, 255, 0, 0.25) !important;
-}
-.fvh-btn-play-hero.hoops,
-.screen.menu-bg .fvh-btn-play-hero.hoops {
-  background: linear-gradient(125deg, #ff6b1a 0%, #ff4500 100%) !important;
-  border-color: #ffa26b !important;
-  box-shadow:
-    0 5px 0 #a32c00,
-    0 16px 34px rgba(255, 69, 0, 0.28) !important;
-}
-.fvh-btn-play-hero .play-text {
-  color: #050608 !important;
-  font-size: 20px !important;
-  font-weight: 900 !important;
-  font-style: italic !important;
-  letter-spacing: 2px !important;
-  text-shadow: none !important;
-}
-.fvh-btn-play-hero .play-sub {
-  color: rgba(5, 6, 8, 0.8) !important;
-  font-size: 11px !important;
-  font-weight: 800 !important;
-}
-.fvh-btn-play-hero .play-icon {
-  background: rgba(5, 6, 8, 0.14) !important;
-  color: #050608 !important;
-  border-radius: 8px !important;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
 }
 
-/* 6. Side-by-Side Bento Command Pair (Airdrop + Club War) */
-.fvh-bento-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
+.fvh-profile-name {
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1;
+  text-shadow: 0 1.5px 0 #080d1a;
 }
-.fvh-bento-pair .fvh-airdrop-banner {
-  margin: 0 !important;
-  padding: 10px 11px !important;
+
+.fvh-topbar-xp-mini {
+  width: 54px;
+  height: 5px;
+  border-radius: 999px;
+  background: #080d1a;
+  overflow: hidden;
+  padding: 1px;
+}
+
+.fvh-topbar-xp-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #4ade80);
+}
+
+.fvh-topbar-brand.fvh-arc-stadium-sign {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1d3577 0%, #0e1c47 100%);
+  border: 2.5px solid #080d1a;
+  box-shadow: 0 3px 0 #080d1a, inset 0 1.5px 0 rgba(255,255,255,0.28);
+  flex-shrink: 0;
+  transform: skewX(-4deg);
+}
+
+.fvh-arc-stadium-sign .logo-text {
+  font-family: 'Russo One', 'Inter', system-ui, sans-serif;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 #080d1a;
+  white-space: nowrap;
+  display: inline-block;
+  transform: skewX(4deg);
+}
+
+.fvh-arc-stadium-sign .logo-text .dot {
+  color: #facc15 !important;
+  margin: 0 2px;
+}
+
+.fvh-pill.gold.fvh-arc-coin-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 38px !important;
+  padding: 0 8px 0 6px !important;
   border-radius: 13px !important;
-  background: #101219 !important;
-  border: 1px solid rgba(198, 255, 0, 0.28) !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #2d2007 0%, #191002 100%) !important;
+  box-shadow: 0 3.5px 0 #080d1a, inset 0 2px 0 rgba(253,224,71,0.28) !important;
+  color: #fde047 !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fvh-arc-coin-pill .fvh-coin-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border: 2px solid #080d1a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.fvh-pill.icon-only.fvh-arc-gear-btn {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #2b4fa8 0%, #182e6e 100%) !important;
+  box-shadow: 0 3.5px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.28) !important;
+  color: #ffffff !important;
+  font-size: 17px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+}
+
+/* --- Main Menu 3-Column Open Stage (fvh-arcade-arena) --- */
+.fvh-arcade-arena.fvh-home-grid {
+  display: grid !important;
+  grid-template-columns: 74px minmax(0, 1fr) 74px !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 960px !important;
+  margin: 0 auto !important;
+  padding: 2px 8px 4px !important;
+  overflow: visible !important;
+}
+
+.fvh-arcade-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  z-index: 6;
+}
+
+.fvh-arcade-side .fvh-arc-tile,
+.fvh-arcade-side button#fvh-btn-leaderboard.fvh-arc-tile,
+.fvh-arcade-side .fvh-airdrop-banner {
+  position: relative;
+  display: flex !important;
   flex-direction: column !important;
-  align-items: flex-start !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 68px !important;
+  padding: 6px 4px 5px !important;
+  border-radius: 15px !important;
+  border: 2.5px solid #080d1a !important;
+  box-shadow: 0 4.5px 0 #080d1a, 0 8px 16px rgba(0,0,0,0.35), inset 0 2px 0 rgba(255,255,255,0.36) !important;
+  background: linear-gradient(180deg, #3b6ff2 0%, #1d40a8 100%) !important;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  text-align: center;
+  margin: 0 !important;
+}
+
+.fvh-arcade-side .fvh-arc-tile:active,
+.fvh-arcade-side .fvh-airdrop-banner:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1.5px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.28) !important;
+}
+
+/* Distinct Brawl-style vivid tile hues per dock function */
+.fvh-arcade-side.left .fvh-arc-tile:nth-child(1) {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+}
+.fvh-arcade-side.left button#fvh-btn-leaderboard.fvh-arc-tile,
+.fvh-arcade-side.left .fvh-arc-tile:nth-child(2) {
+  background: linear-gradient(180deg, #a855f7 0%, #6d28d9 100%) !important;
+}
+.fvh-arcade-side.left .fvh-airdrop-banner {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%) !important;
+}
+
+.fvh-arcade-side.right .fvh-arc-tile:nth-child(1) {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
+}
+.fvh-arcade-side.right .fvh-arc-tile:nth-child(2) {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%) !important;
+}
+.fvh-arcade-side.right .fvh-arc-tile:nth-child(3) {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%) !important;
+}
+
+.fvh-arc-tile-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+}
+
+.fvh-arc-pts-tag {
+  position: absolute;
+  top: -5px;
+  right: -12px;
+  background: #0b1636;
+  color: #fde047;
+  border: 2px solid #080d1a;
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.1;
+  box-shadow: 0 2px 0 #080d1a;
+}
+
+.fvh-arc-tile-lbl {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.1px;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-shadow:
+    0 1.5px 0 #080d1a,
+    -1px -1px 0 #080d1a,
+    1px -1px 0 #080d1a,
+    -1px 1px 0 #080d1a,
+    1px 1px 0 #080d1a;
+}
+
+/* --- Center Open 3D Stage (NO dark opaque card box!) --- */
+.fvh-hero-stage.solo-stage.compact.fvh-arc-center-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+}
+
+.fvh-hero-card.solo-hero-compact,
+.fvh-hero-card.solo-hero-compact.hoops,
+.fvh-hero-card.solo-hero-compact.footy {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
   justify-content: space-between !important;
-  gap: 7px !important;
+  gap: 4px !important;
+  overflow: visible !important;
+}
+
+.fvh-hero-card.solo-hero-compact::before,
+.fvh-hero-card.solo-hero-compact::after {
+  display: none !important;
+}
+
+.fvh-style-a-menu .fvh-hero-podium-disc {
+  display: none !important;
+}
+
+.fvh-style-a-menu .fvh-wardrobe-3d-host {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+/* VS Rivalry Pill Ribbon at Top of Open Stage */
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: 100% !important;
+  max-width: 248px !important;
+  padding: 3px 5px !important;
+  border-radius: 14px !important;
+  border: 2.5px solid #080d1a !important;
+  background: rgba(11, 22, 56, 0.9) !important;
+  box-shadow: 0 3.5px 0 #080d1a !important;
+  z-index: 6;
+}
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side {
+  flex: 1 1 0%;
   min-width: 0;
+  padding: 4px 5px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
 }
-.fvh-bento-pair .fvh-airdrop-banner.hoops {
-  border-color: rgba(255, 85, 0, 0.34) !important;
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side.footy.active {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.36), rgba(21, 128, 61, 0.52)) !important;
+  border-color: #4ade80 !important;
 }
-.fvh-bento-pair .fvh-airdrop-banner-left {
-  gap: 8px !important;
-  min-width: 0;
-  width: 100%;
+
+.fvh-rivalry-bar-symmetrical.fvh-arc-vs-ribbon .fvh-rival-side.hoops.active {
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.38), rgba(194, 65, 12, 0.52)) !important;
+  border-color: #fb923c !important;
 }
-.fvh-bento-pair .fvh-airdrop-banner-icon {
-  width: 30px !important;
-  height: 30px !important;
-  border-radius: 8px !important;
+
+.fvh-arc-vs-ribbon .fvh-rival-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: nowrap;
 }
-.fvh-bento-pair .fvh-airdrop-banner-title {
+
+.fvh-arc-vs-ribbon .fvh-rival-icon {
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-name {
   font-size: 10.5px !important;
-  letter-spacing: 0.4px !important;
+  font-weight: 900 !important;
+  color: #ffffff;
+  text-shadow: 0 1px 0 #080d1a;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-role-tag {
+  font-size: 8.5px !important;
+  font-weight: 800 !important;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: rgba(8, 13, 26, 0.65);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-side.footy.active .fvh-rival-role-tag {
+  background: #16a34a !important;
+  color: #ffffff !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-rival-side.hoops.active .fvh-rival-role-tag {
+  background: #ea580c !important;
+  color: #ffffff !important;
+}
+
+.fvh-arc-vs-ribbon .fvh-team-switch-btn {
+  width: 30px !important;
+  height: 26px !important;
+  border-radius: 9px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%) !important;
+  box-shadow: 0 2px 0 #080d1a !important;
+  color: #080d1a !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  padding: 0 !important;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* Open 3D Hero Stage Canvas Container */
+.solo-avatar-box.fvh-open-arena-stage.fvh-arc-open-hero {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-height: 260px !important;
+  max-height: 440px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  overflow: visible !important;
+}
+
+.fvh-hero-3d-host,
+.fvh-hero-3d-canvas {
+  background: transparent !important;
+}
+
+.fvh-hero-spotlight {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 210px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(74, 222, 128, 0.28) 0%, rgba(56, 189, 248, 0.1) 52%, transparent 74%);
+  pointer-events: none;
+}
+
+.fvh-hero-card.hoops .fvh-hero-spotlight {
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.3) 0%, rgba(250, 204, 21, 0.12) 52%, transparent 74%);
+}
+
+/* Kit Badge Pill Under Hero Feet */
+.fvh-equipped-preview-bar.fvh-arc-kit-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  max-width: 248px !important;
+  padding: 5px 10px !important;
+  border-radius: 12px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #1b3270 0%, #101f49 100%) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  cursor: pointer;
+  z-index: 6;
+}
+
+.fvh-arc-kit-badge .fvh-equipped-kit-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fvh-bento-pair .fvh-airdrop-banner-sub {
-  font-size: 10.5px !important;
-  color: #cbd5e1 !important;
-  white-space: nowrap;
-}
-.fvh-bento-pair .fvh-airdrop-banner-badge {
-  align-self: flex-end;
-  padding: 3px 9px !important;
-  border-radius: 7px !important;
-  font-size: 10px !important;
-  font-weight: 900 !important;
-  background: rgba(198, 255, 0, 0.16) !important;
-  border: 1px solid rgba(198, 255, 0, 0.42) !important;
-  color: #d8ff4f !important;
-}
-.fvh-bento-pair .fvh-airdrop-banner.hoops .fvh-airdrop-banner-badge {
-  background: rgba(255, 85, 0, 0.18) !important;
-  border-color: rgba(255, 85, 0, 0.48) !important;
-  color: #ffb888 !important;
+
+.fvh-arc-kit-badge .fvh-kit-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  border: 1.5px solid #080d1a;
+  flex-shrink: 0;
 }
 
-.fvh-bento-pair .fvh-rivalry-ticker {
-  margin: 0 !important;
-  padding: 10px 11px !important;
-  border-radius: 13px !important;
-  background: #101219 !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-  min-width: 0;
-}
-.fvh-bento-pair .fvh-ticker-top {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-.fvh-bento-pair .fvh-ticker-left {
-  font-size: 9px !important;
-  letter-spacing: -0.25px !important;
-  white-space: nowrap;
-  overflow: visible;
-  width: 100%;
-}
-.fvh-bento-pair .fvh-ticker-right {
-  font-size: 10px !important;
-  font-weight: 900 !important;
-  color: #c6ff00 !important;
-}
-.fvh-bento-pair .fvh-war-mini-footy {
-  background: linear-gradient(90deg, #c6ff00, #00f59b) !important;
+.fvh-hero-card.hoops .fvh-arc-kit-badge .fvh-kit-dot {
+  background: #fb923c;
 }
 
-/* 7. Detached Floating Glass Island Bottom Nav (Viewport-Pinned) */
-.fvh-bottom-nav,
-.screen .fvh-bottom-nav,
-.screen.solid.page-screen .fvh-bottom-nav {
-  position: fixed !important;
-  left: 10px !important;
-  right: 10px !important;
-  bottom: 10px !important;
-  transform: none !important;
-  width: auto !important;
+.fvh-arc-kit-badge .fvh-kit-swap-hint {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+/* Rivalry Ticker — Compact Clean Fit */
+.fvh-style-a-menu .fvh-rivalry-ticker {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 5px 7px !important;
+  border-radius: 12px !important;
+  border: 2px solid #080d1a !important;
+  background: rgba(11, 22, 54, 0.92) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  margin-top: 2px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.fvh-style-a-menu .fvh-ticker-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  row-gap: 2px !important;
+  column-gap: 6px !important;
+  font-size: 8.5px !important;
+  flex-wrap: wrap !important;
+  white-space: nowrap !important;
+}
+
+.fvh-style-a-menu .fvh-ticker-left,
+.fvh-style-a-menu .fvh-ticker-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* --- Bottom Launch Bar: Mode Switcher Pill + Golden 3D PLAY CTA (SIDE-BY-SIDE!) --- */
+.screen.menu-bg.fvh-style-a-menu .fvh-arcade-bottom-bar.fvh-action-deck {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
   max-width: 540px !important;
   margin: 0 auto !important;
-  border-radius: 20px !important;
-  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
-  background: rgba(11, 13, 19, 0.94) !important;
-  border: 1px solid rgba(255, 255, 255, 0.13) !important;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  backdrop-filter: blur(18px) !important;
-}
-.fvh-bottom-nav .fvh-nav-item {
-  border-radius: 13px !important;
-}
-.fvh-bottom-nav .fvh-nav-item.active {
-  background: rgba(198, 255, 0, 0.12) !important;
-}
-.fvh-bottom-nav.hoops .fvh-nav-item.active {
-  background: rgba(255, 85, 0, 0.14) !important;
-}
-.fvh-bottom-nav .fvh-nav-item.active::before {
-  top: 2px;
-  left: 26%;
-  right: 26%;
-  height: 2.5px;
-  background: #c6ff00 !important;
-}
-.fvh-bottom-nav.hoops .fvh-nav-item.active::before {
-  background: #ff5500 !important;
-}
-.fvh-bottom-nav .fvh-nav-item.active .fvh-nav-icon {
-  color: #c6ff00 !important;
-  filter: drop-shadow(0 0 8px rgba(198, 255, 0, 0.45)) !important;
-}
-.fvh-bottom-nav.hoops .fvh-nav-item.active .fvh-nav-icon {
-  color: #ff6b1a !important;
-  filter: drop-shadow(0 0 8px rgba(255, 85, 0, 0.5)) !important;
+  padding: 4px 12px max(12px, env(safe-area-inset-bottom)) !important;
+  z-index: 6;
+  flex-shrink: 0;
+  box-sizing: border-box !important;
 }
 
-/* 8. Inner Pages Obsidian & Volt/Blaze Industrial Re-Design */
-.page-head {
-  background: rgba(10, 12, 18, 0.96) !important;
-  border-bottom: 1px solid rgba(198, 255, 0, 0.2) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
-}
-.page-head .btn.icon.back {
-  border-radius: 10px !important;
-  background: #151822 !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-}
-.seg {
-  background: #0d0f16 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 12px !important;
-  padding: 4px !important;
-}
-.seg button {
-  border-radius: 9px !important;
-  font-weight: 800 !important;
-}
-.seg button.on {
-  background: #c6ff00 !important;
-  color: #050608 !important;
-  font-weight: 900 !important;
-  box-shadow: 0 4px 12px rgba(198, 255, 0, 0.25) !important;
-}
-
-/* Mode Select Arena Posters */
-.fvh-mode-lobby-hero {
-  background: #10121a !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+.screen.menu-bg.fvh-style-a-menu .fvh-arcade-mode-pill {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 124px !important;
+  max-width: 44% !important;
+  min-height: 58px !important;
+  padding: 0 14px !important;
   border-radius: 16px !important;
-}
-.fvh-sport-posters {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-}
-.fvh-sport-posters .fvh-sport-tab {
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  justify-content: space-between !important;
-  padding: 12px !important;
-  min-height: 92px !important;
-  border-radius: 14px !important;
-  background: #141722 !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.09) !important;
-  text-align: left !important;
-}
-.fvh-sport-posters .fvh-sport-tab.footy.on {
-  background: linear-gradient(155deg, rgba(198, 255, 0, 0.16), #101414) !important;
-  border-color: #c6ff00 !important;
-  box-shadow: 0 0 22px rgba(198, 255, 0, 0.2) !important;
-}
-.fvh-sport-posters .fvh-sport-tab.hoops.on {
-  background: linear-gradient(155deg, rgba(255, 85, 0, 0.18), #16100d) !important;
-  border-color: #ff5500 !important;
-  box-shadow: 0 0 22px rgba(255, 85, 0, 0.22) !important;
-}
-.fvh-poster-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-.fvh-poster-tag {
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.7px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-}
-.fvh-sport-tab.footy.on .fvh-poster-tag {
-  background: #c6ff00;
-  color: #050608;
-}
-.fvh-sport-tab.hoops.on .fvh-poster-tag {
-  background: #ff5500;
-  color: #ffffff;
-}
-.fvh-mode-card--solo {
-  background: #101219 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 16px !important;
-}
-.fvh-chip.on {
-  background: #c6ff00 !important;
-  color: #050608 !important;
-  border-color: #c6ff00 !important;
-  font-weight: 900 !important;
-}
-.fvh-mbtn.fvh-btn-start-practice {
-  border-radius: 13px !important;
-  background: linear-gradient(125deg, #d4ff26 0%, #b5f000 100%) !important;
-  color: #050608 !important;
-  font-weight: 900 !important;
-  box-shadow: 0 4px 0 #7ea800, 0 12px 24px rgba(198, 255, 0, 0.25) !important;
-}
-.fvh-mbtn.fvh-btn-start-practice.hoops {
-  background: linear-gradient(125deg, #ff6b1a 0%, #ff4500 100%) !important;
+  border: 3px solid #080d1a !important;
+  background: linear-gradient(180deg, #3264dc 0%, #1b3b96 100%) !important;
+  box-shadow: 0 5px 0 #080d1a, 0 10px 18px rgba(0,0,0,0.35), inset 0 2.5px 0 rgba(255,255,255,0.35) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 0 #a32c00, 0 12px 24px rgba(255, 69, 0, 0.28) !important;
-}
-.fvh-mbtn.fvh-btn-start-practice * {
-  color: inherit !important;
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+  transform: skewX(-4deg);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 
-/* Shop, Wardrobe, Quests, Leaderboard, Profile Carbon Surface Unification */
+.fvh-arcade-mode-pill > * {
+  transform: skewX(4deg);
+}
+
+.fvh-arcade-mode-pill.hoops {
+  background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%) !important;
+}
+
+.fvh-arcade-mode-pill:active {
+  transform: skewX(-4deg) translateY(3px) !important;
+  box-shadow: 0 2px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.28) !important;
+}
+
+.fvh-arcade-mode-pill .fvh-amp-txt {
+  text-shadow: 0 1.5px 0 #080d1a;
+}
+
+.fvh-arcade-mode-pill .fvh-amp-caret {
+  color: #fde047;
+  font-size: 12px;
+}
+
+/* CRITICAL TEST CONTRACT PRESERVED: exact .fvh-btn-play-hero rule with min-height: 58px !important; */
+.fvh-btn-play-hero {
+  position: relative;
+  min-height: 58px !important;
+  border-radius: 16px !important;
+  border: 3px solid #080d1a !important;
+}
+
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero.fvh-arc-play-cta,
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero.fvh-arc-play-cta.footy {
+  flex: 1 1 0% !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 58px !important;
+  padding: 0 18px !important;
+  border-radius: 16px !important;
+  border: 3px solid #080d1a !important;
+  background: linear-gradient(180deg, #ffe24a 0%, #f59e0b 65%, #d97706 100%) !important;
+  box-shadow: 0 5px 0 #080d1a, 0 10px 22px rgba(245, 158, 11, 0.42), inset 0 3px 0 rgba(255,255,255,0.58) !important;
+  color: #ffffff !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transform: skewX(-4deg);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  overflow: hidden !important;
+}
+
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero.fvh-arc-play-cta.hoops {
+  background: linear-gradient(180deg, #ffe24a 0%, #f97316 68%, #c2410c 100%) !important;
+  box-shadow: 0 5px 0 #080d1a, 0 10px 22px rgba(249, 115, 22, 0.45), inset 0 3px 0 rgba(255,255,255,0.55) !important;
+}
+
+.fvh-btn-play-hero::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 8px;
+  right: 8px;
+  height: 40%;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0));
+  pointer-events: none;
+}
+
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero.fvh-arc-play-cta:active {
+  transform: skewX(-4deg) translateY(3px) !important;
+  box-shadow: 0 2px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.4) !important;
+}
+
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero .play-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform: skewX(4deg);
+}
+
+.screen.menu-bg.fvh-style-a-menu .fvh-btn-play-hero .play-text {
+  font-family: 'Russo One', 'Inter', system-ui, sans-serif;
+  font-size: 21px !important;
+  font-style: normal !important;
+  font-weight: 900 !important;
+  letter-spacing: 1px !important;
+  color: #ffffff !important;
+  text-shadow:
+    0 2.5px 0 #080d1a,
+    -1.5px -1.5px 0 #080d1a,
+    1.5px -1.5px 0 #080d1a,
+    -1.5px 1.5px 0 #080d1a,
+    1.5px 1.5px 0 #080d1a !important;
+  line-height: 1 !important;
+}
+
+/* Responsive Desktop Layout for Style A Menu */
+@media (min-width: 780px) {
+  .fvh-arcade-arena.fvh-home-grid {
+    grid-template-columns: 112px minmax(0, 440px) 112px !important;
+    justify-content: center !important;
+    gap: 18px !important;
+  }
+  .fvh-arcade-side .fvh-arc-tile,
+  .fvh-arcade-side button#fvh-btn-leaderboard.fvh-arc-tile,
+  .fvh-arcade-side .fvh-airdrop-banner {
+    min-height: 80px !important;
+    padding: 10px 8px 8px !important;
+  }
+  .fvh-arc-tile-lbl {
+    font-size: 12px;
+  }
+  .solo-avatar-box.fvh-open-arena-stage.fvh-arc-open-hero {
+    min-height: 350px !important;
+    max-height: 500px !important;
+  }
+}
+
+/* ============================================================================
+   INNER SCREENS IN STYLE A — BRAWL ARCADE CONSISTENCY & ZERO WRAPPING TABS
+   ============================================================================ */
+
+.screen.solid.page-screen {
+  padding-bottom: 84px !important;
+}
+
+.page-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: max(10px, env(safe-area-inset-top)) 12px 10px !important;
+  background: linear-gradient(180deg, #213c8a 0%, #14265c 100%) !important;
+  border-bottom: 3px solid #080d1a !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
+  backdrop-filter: none !important;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.page-head h1,
+.page-head h2,
+.page-head .fvh-shop-title,
+.page-head .page-title {
+  margin: 0 !important;
+  font-family: 'Russo One', 'Inter', system-ui, sans-serif;
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 #080d1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fvh-shop-sub {
+  font-size: 9.5px !important;
+}
+
+.page-head .btn.icon.back,
+.btn.icon.fvh-arc-head-gear {
+  position: static !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #3257bd 0%, #1b347a 100%) !important;
+  box-shadow: 0 3.5px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.28) !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.page-head .fvh-wallet-pill {
+  border-radius: 12px !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #2c1f06 0%, #171002 100%) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  color: #fde047 !important;
+  font-weight: 900 !important;
+  padding: 5px 10px !important;
+  white-space: nowrap;
+}
+
+/* Segmented Tabs — Strict Single Row, Zero Wrapping (override 6-col span-2/span-3!) */
+.seg {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  border-radius: 14px !important;
+  border: 2.5px solid #080d1a !important;
+  background: #0b1636 !important;
+  box-shadow: inset 0 3px 6px rgba(0,0,0,0.5), 0 2px 0 rgba(255,255,255,0.08) !important;
+}
+
+.seg.fvh-shop-categories {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.seg.fvh-quest-top-nav.fvh-quest-top-nav--3,
+.seg.fvh-wardrobe-seg {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.seg button,
+.seg.fvh-shop-categories button,
+.seg.fvh-shop-categories button:nth-child(1),
+.seg.fvh-shop-categories button:nth-child(2),
+.seg.fvh-shop-categories button:nth-child(3),
+.seg.fvh-shop-categories button:nth-child(4),
+.seg.fvh-wardrobe-seg button,
+.seg.fvh-quest-top-nav button,
+.fvh-lb-cat-btn,
+.fvh-lb-time-btn {
+  grid-column: auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-height: 36px !important;
+  padding: 6px 4px !important;
+  border-radius: 10px !important;
+  border: 2px solid transparent !important;
+  background: transparent !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  cursor: pointer;
+}
+
+.seg button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seg button.on,
+.seg.fvh-shop-categories button.on,
+.seg.fvh-wardrobe-seg button.on,
+.seg.fvh-quest-top-nav button.on,
+.fvh-quest-top-nav.fvh-quest-top-nav--3 button.on,
+.fvh-lb-cat-btn.active,
+.fvh-lb-time-btn.active {
+  background: linear-gradient(180deg, #ffe24a 0%, #f59e0b 100%) !important;
+  border: 2px solid #080d1a !important;
+  box-shadow: 0 3px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.48) !important;
+  color: #181002 !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+.seg.fvh-quest-top-nav button.on *,
+.fvh-quest-top-nav.fvh-quest-top-nav--3 button.on * {
+  color: #181002 !important;
+  text-shadow: none !important;
+}
+
+/* Cobalt 3D Cartoon Cards Across All Pages */
 .fvh-catalogue-card,
 .card.shopc,
 .fvh-wardrobe-preview,
 .fvh-gp-quest-card,
 .fvh-quest-task-card,
-.fvh-war-scoreboard-card,
+.fvh-quest-ref-hero,
 .fvh-leaderboard-row,
 .fvh-card-panel,
 .fvh-upgrades-hero-banner,
-.fvh-skill-card {
-  background: #101219 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
-}
-.fvh-catalogue-card .fvh-card-thumb-wrap,
-.card.shopc .thumbwrap {
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), rgba(6, 7, 10, 0.72) 78%) !important;
-  border-radius: 10px !important;
-}
-.fvh-gp-q-fill {
-  background: linear-gradient(90deg, #c6ff00, #00f59b) !important;
-}
-.btn.primary {
-  background: linear-gradient(135deg, #c6ff00 0%, #9ce000 100%) !important;
-  color: #050608 !important;
-  border-color: #d8ff4f !important;
-  font-weight: 900 !important;
-  border-radius: 11px !important;
-}
-.fvh-skill-sum-chip {
-  font-size: 11.5px;
-  font-weight: 900;
-  padding: 3px 9px;
-  border-radius: 7px;
-  background: rgba(198, 255, 0, 0.16);
-  border: 1px solid rgba(198, 255, 0, 0.45);
-  color: #d8ff4f;
-}
-
-/* Complete Inner-Page Palette Override (Eliminate remaining navy/cyan cards) */
-.seg.fvh-quest-top-nav button.on,
-.fvh-quest-top-nav.fvh-quest-top-nav--3 button.on,
-.fvh-lb-cat-btn.active,
-.fvh-lb-time-btn.active {
-  background: #c6ff00 !important;
-  color: #050608 !important;
-  border-color: #d8ff4f !important;
-  box-shadow: 0 4px 14px rgba(198, 255, 0, 0.25) !important;
-}
-.seg.fvh-quest-top-nav button.on *,
-.fvh-quest-top-nav.fvh-quest-top-nav--3 button.on * {
-  color: #050608 !important;
-}
-.fvh-wardrobe-avatar,
+.fvh-skill-card,
+.fvh-mode-card--solo,
 .fvh-profile-id-card,
 .fvh-lb-my-standing-card,
 .fvh-lb-season-strip,
+.fvh-lb-rules-card,
+.fvh-war-scoreboard-card,
 .fvh-war-team-panel,
 .fvh-profile-stat-card,
 .fvh-stats-card,
-.fvh-stat-cell {
-  background: #101219 !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  border-radius: 14px !important;
+.fvh-stat-cell,
+.fvh-shop-bundles-banner,
+.fvh-mode-lobby-hero {
+  background: linear-gradient(180deg, #1d3678 0%, #122352 100%) !important;
+  border: 2.5px solid #080d1a !important;
+  box-shadow: 0 5px 0 #080d1a, 0 10px 20px rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255,255,255,0.2) !important;
+  border-radius: 16px !important;
+  backdrop-filter: none !important;
 }
-.fvh-war-team-panel.footy.is-leading {
-  border-color: rgba(198, 255, 0, 0.52) !important;
-  background: linear-gradient(160deg, rgba(198, 255, 0, 0.12), #101219) !important;
+
+.fvh-wardrobe-avatar {
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.25), rgba(11, 22, 54, 0.92)) !important;
+  border: 2.5px solid #080d1a !important;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45), 0 4px 0 #080d1a !important;
+  border-radius: 16px !important;
 }
-.fvh-wrd-anim-chip.active {
-  background: rgba(198, 255, 0, 0.18) !important;
-  border-color: #c6ff00 !important;
-  color: #d8ff4f !important;
+
+/* Fix Shop 3D Pill Position (top-right corner, no overlapping shoes) */
+.fvh-catalogue-card .fvh-card-thumb-wrap,
+.card.shopc .thumbwrap {
+  position: relative !important;
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.16), rgba(8, 13, 26, 0.45)) !important;
+  border: 2px solid #080d1a !important;
+  border-radius: 12px !important;
 }
+
+.fvh-card-3d-pill {
+  position: absolute !important;
+  top: 6px !important;
+  right: 6px !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 4 !important;
+  padding: 2px 6px !important;
+  border-radius: 7px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+  font-size: 9.5px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 0 #080d1a !important;
+}
+
+/* Fix Upgrades / Skills Card Width & Alignment (zero right-edge clipping) */
+.fvh-upgrades-page,
+.fvh-upgrades-body,
+.fvh-upgrades-hero-banner,
+.fvh-upgrades-skills-grid,
+.fvh-upgrade-card.fvh-skill-card,
+.fvh-mode-page-body,
+.fvh-mode-lobby-hero {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fvh-upgrades-body,
+.fvh-mode-page-body {
+  max-width: min(100%, 560px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.fvh-upgrade-card.fvh-skill-card {
+  max-width: 100% !important;
+  padding: 12px !important;
+  overflow: hidden !important;
+}
+
+.fvh-upgrade-desc {
+  white-space: normal !important;
+  word-break: break-word !important;
+}
+
 .fvh-upgrade-card::before,
 .fvh-skill-card::before {
-  background: linear-gradient(90deg, #c6ff00, #00f59b) !important;
+  display: none !important;
 }
+
+.fvh-arc-skill-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.fvh-upgrade-title-box {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.fvh-upgrade-icon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.fvh-arc-skill-titles {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.fvh-upgrade-name {
+  margin: 0 !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 0 #080d1a !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.fvh-upgrade-lvl-badge {
+  flex-shrink: 0 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  border: 2px solid #080d1a !important;
+  background: #0b1636 !important;
+  color: #fde047 !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+
+.fvh-arc-skill-statstrip {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px 8px !important;
+  margin: 8px 0 6px !important;
+  padding: 6px 8px !important;
+  border-radius: 10px !important;
+  border: 2px solid #080d1a !important;
+  background: rgba(8, 13, 26, 0.55) !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  color: #e2e8f0 !important;
+  flex-wrap: wrap !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.fvh-arc-stat-metric,
+.fvh-arc-stat-pct {
+  white-space: nowrap !important;
+}
+
+.fvh-arc-stat-metric b.next,
+.fvh-arc-stat-pct {
+  color: #4ade80 !important;
+}
+
 .fvh-skill-pip.filled {
-  background: #c6ff00 !important;
-  box-shadow: 0 0 6px rgba(198, 255, 0, 0.45) !important;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%) !important;
+  border: 1.5px solid #080d1a !important;
+  box-shadow: none !important;
 }
+
+.fvh-skill-sum-chip {
+  background: #0b1636 !important;
+  border: 2px solid #080d1a !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2.5px 0 #080d1a !important;
+}
+
+/* Mode Select Posters & Play Start CTA (vertical stack inside half-grid cards) */
+.fvh-sport-posters {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.fvh-mode-select-screen .fvh-sport-posters .fvh-sport-tab,
+.fvh-sport-posters .fvh-sport-tab {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 9px 10px !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #25418f 0%, #15285e 100%) !important;
+  box-shadow: 0 4px 0 #080d1a !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+}
+
+.fvh-sport-posters .fvh-poster-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  gap: 4px !important;
+}
+
+.fvh-sport-posters .fvh-poster-tag {
+  font-size: 8.5px !important;
+  padding: 2px 5px !important;
+}
+
+.fvh-mode-select-screen .fvh-stab-txt {
+  align-items: flex-start !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.fvh-mode-select-screen .fvh-stab-txt b {
+  font-size: 13px !important;
+  white-space: nowrap !important;
+}
+
+.fvh-mode-select-screen .fvh-stab-txt small {
+  font-size: 9.5px !important;
+  white-space: normal !important;
+  line-height: 1.2 !important;
+}
+
+.fvh-mode-select-screen .fvh-sport-posters .fvh-sport-tab.footy.on,
+.fvh-sport-posters .fvh-sport-tab.footy.on {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%) !important;
+  box-shadow: 0 4px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.4) !important;
+}
+
+.fvh-mode-select-screen .fvh-sport-posters .fvh-sport-tab.hoops.on,
+.fvh-sport-posters .fvh-sport-tab.hoops.on {
+  background: linear-gradient(180deg, #fb923c 0%, #c2410c 100%) !important;
+  box-shadow: 0 4px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.4) !important;
+}
+
+.fvh-chip {
+  border: 2px solid #080d1a !important;
+  background: #0b1636 !important;
+  color: #e2e8f0 !important;
+  border-radius: 10px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2.5px 0 #080d1a !important;
+}
+
+.fvh-chip.on {
+  background: linear-gradient(180deg, #ffe24a 0%, #f59e0b 100%) !important;
+  color: #181002 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2.5px 0 #080d1a !important;
+}
+
+.btn.primary,
+.fvh-mbtn.fvh-btn-start-practice {
+  border-radius: 14px !important;
+  border: 2.5px solid #080d1a !important;
+  background: linear-gradient(180deg, #ffe24a 0%, #f59e0b 100%) !important;
+  box-shadow: 0 4px 0 #080d1a, inset 0 2px 0 rgba(255,255,255,0.48) !important;
+  color: #181002 !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+.fvh-mbtn.fvh-btn-start-practice.hoops {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%) !important;
+  color: #ffffff !important;
+}
+
+.btn.secondary {
+  border-radius: 12px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #2c52b5 0%, #1b367d 100%) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.btn.star {
+  border-radius: 12px !important;
+  border: 2px solid #080d1a !important;
+  background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%) !important;
+  box-shadow: 0 3px 0 #080d1a !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+}
+
+.fvh-gp-q-fill,
 .fvh-profile-xp-fill.footy {
-  background: linear-gradient(90deg, #c6ff00, #00f59b) !important;
+  background: linear-gradient(90deg, #4ade80, #22c55e) !important;
 }
 
+.fvh-profile-xp-fill.hoops {
+  background: linear-gradient(90deg, #fb923c, #f97316) !important;
+}
 
+/* Inner Screens Only: Floating Bottom Nav Bar (centered cleanly) */
+.screen .fvh-bottom-nav,
+.screen.solid.page-screen .fvh-bottom-nav,
+.screen.solid.page-screen.has-nav > .fvh-bottom-nav {
+  position: fixed !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: 540px !important;
+  margin: 0 auto !important;
+  background: linear-gradient(180deg, #1b3270 0%, #0d1a3d 100%) !important;
+  border: 2.5px solid #080d1a !important;
+  border-radius: 18px !important;
+  box-shadow: 0 5px 0 #080d1a, 0 12px 24px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: none !important;
+  z-index: 60 !important;
+}
 
+.fvh-bottom-nav .fvh-nav-item {
+  border-radius: 12px !important;
+  color: #94a3b8 !important;
+}
+
+.fvh-bottom-nav .fvh-nav-item.active {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+  border: 2px solid #080d1a !important;
+  box-shadow: 0 2.5px 0 #080d1a !important;
+  color: #ffffff !important;
+}
+
+.fvh-bottom-nav.hoops .fvh-nav-item.active {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%) !important;
+}
+
+.fvh-bottom-nav .fvh-nav-item.active .fvh-nav-icon,
+.fvh-bottom-nav .fvh-nav-item.active .fvh-nav-lbl {
+  color: #ffffff !important;
+}
+
+/* Leaderboard & Modal Consistency */
+.fvh-lb-search-box {
+  background: #0b1636 !important;
+  border: 2.5px solid #080d1a !important;
+  border-radius: 14px !important;
+}
+
+.fvh-wrd-anim-chip.active {
+  background: linear-gradient(180deg, #ffe24a 0%, #f59e0b 100%) !important;
+  border: 2px solid #080d1a !important;
+  color: #181002 !important;
+  font-weight: 900 !important;
+}
+
+.modal,
+.fvh-sheet,
+.sheet-card,
+.fvh-item-modal {
+  background: linear-gradient(180deg, #1d3678 0%, #11214d 100%) !important;
+  border: 3px solid #080d1a !important;
+  box-shadow: 0 8px 0 #080d1a, 0 20px 44px rgba(0, 0, 0, 0.65) !important;
+  border-radius: 20px !important;
+}

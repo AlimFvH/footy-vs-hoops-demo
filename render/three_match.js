@@ -14,9 +14,9 @@ import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
 const CHAR_GLB_URLS = {
-  footy: '/assets/characters/footy10.glb?v=17.0.0-pro',
-  hoops: '/assets/characters/hoops23.glb?v=17.0.0-pro',
-  keeper: '/assets/characters/keeper1.glb?v=17.0.0-pro'
+  footy: '/assets/characters/footy10.glb?v=18.0.0-arcade',
+  hoops: '/assets/characters/hoops23.glb?v=18.0.0-arcade',
+  keeper: '/assets/characters/keeper1.glb?v=18.0.0-arcade'
 };
 
 const _gltfLoader = new GLTFLoader();

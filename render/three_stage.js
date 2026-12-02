@@ -3,8 +3,8 @@ import { GLTFLoader } from '../assets/vendor/three/GLTFLoader.js';
 import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
-const MODEL_VER = '17.0.0-pro';
-const ATLAS_VER = '17.0.0-pro';
+const MODEL_VER = '18.0.0-arcade';
+const ATLAS_VER = '18.0.0-arcade';
 
 const GLB_URLS = {
   footy: `/assets/characters/footy10.glb?v=${MODEL_VER}`,
@@ -496,8 +496,17 @@ class HeroStageController {
     const w = Math.max(160, Math.round(rect.width || containerEl.clientWidth || 300));
     const h = Math.max(180, Math.round(rect.height || containerEl.clientHeight || 300));
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.fov = h > w * 1.05 ? 36 : 33;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    if (aspect < 0.85) {
+      this.camera.fov = 38;
+      this.camera.position.set(0, 1.42, Math.min(5.55, Math.max(3.95, 3.25 / Math.max(0.56, aspect))));
+      this.camera.lookAt(0, 0.92, 0);
+    } else {
+      this.camera.fov = 33;
+      this.camera.position.set(0, 1.38, 4.18);
+      this.camera.lookAt(0, 0.92, 0);
+    }
     this.camera.updateProjectionMatrix();
   }
 

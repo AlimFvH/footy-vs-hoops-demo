@@ -2548,6 +2548,82 @@
   var renderItemArtwork = _art.renderItemArtwork;
   var createScrollBottomSpacer = _art.createScrollBottomSpacer;
   var getUiIconSvg = _art.getUiIconSvg;
+
+  // Glossy 3D Arcade SVG Icon Pack (Brawl Stars / Supercell Style A Chrome)
+  function getArcadeIconSvg(name, size) {
+    var s = size || 28;
+    if (name === 'star') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<path d="M20 3.5l4.9 10.1 11.1 1.6-8 7.8 1.9 11.1L20 28.9l-9.9 5.2 1.9-11.1-8-7.8 11.1-1.6L20 3.5z" fill="#ffbe18" stroke="#090e1a" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<path d="M20 6.5l3.6 7.5 8.1 1.2-5.2 5 4.2-4.8-7.6-1.1L20 6.5z" fill="#fff6a8" opacity="0.75"/>' +
+        '</svg>';
+    }
+    if (name === 'clipboard') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<rect x="7" y="7" width="26" height="29" rx="5" fill="#d97706" stroke="#090e1a" stroke-width="2.6"/>' +
+        '<rect x="10" y="10" width="20" height="23" rx="3" fill="#ffffff"/>' +
+        '<rect x="14" y="4" width="12" height="7" rx="3" fill="#facc15" stroke="#090e1a" stroke-width="2.4"/>' +
+        '<path d="M14.5 21.5l3.8 3.8 7.7-8.1" stroke="#16a34a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<rect x="14" y="28.5" width="12" height="2.4" rx="1.2" fill="#94a3b8"/>' +
+        '</svg>';
+    }
+    if (name === 'trophy') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<path d="M12 8h16v9c0 5-3.4 9-8 9s-8-4-8-9V8z" fill="#ffd028" stroke="#090e1a" stroke-width="2.5"/>' +
+        '<path d="M12 10H6.5c0 4.5 2.4 7.5 5.5 8M28 10h5.5c0 4.5-2.4 7.5-5.5 8" stroke="#ffd028" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<path d="M17.5 26h5v5h-5z" fill="#f59e0b" stroke="#090e1a" stroke-width="2.2"/>' +
+        '<rect x="12" y="31" width="16" height="5" rx="2" fill="#b45309" stroke="#090e1a" stroke-width="2.4"/>' +
+        '<path d="M15 11h3v7c0 2-1.2 3.5-2.5 4" stroke="#fff9c4" stroke-width="2" stroke-linecap="round" opacity="0.8"/>' +
+        '</svg>';
+    }
+    if (name === 'chest') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<rect x="5" y="13" width="30" height="21" rx="4.5" fill="#9333ea" stroke="#090e1a" stroke-width="2.6"/>' +
+        '<path d="M5 17c0-5 3-8 15-8s15 3 15 8v3H5v-3z" fill="#c084fc" stroke="#090e1a" stroke-width="2.6"/>' +
+        '<rect x="16" y="17" width="8" height="7" rx="2" fill="#ffd028" stroke="#090e1a" stroke-width="2.2"/>' +
+        '<path d="M9 12h22" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.55"/>' +
+        '</svg>';
+    }
+    if (name === 'jersey') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<path d="M12 7l-7 5 3.5 6.5 3.5-2V33h16V16.5l3.5 2L35 12l-7-5c-2.2 2.4-13.8 2.4-16 0z" fill="#2563eb" stroke="#090e1a" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<path d="M15 7.5c1.8 2.8 8.2 2.8 10 0" stroke="#ffd028" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<rect x="16.5" y="16" width="7" height="9" rx="1.5" fill="#ffd028" opacity="0.9"/>' +
+        '</svg>';
+    }
+    if (name === 'shop_stall') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<rect x="7" y="16" width="26" height="18" rx="3" fill="#e2e8f0" stroke="#090e1a" stroke-width="2.5"/>' +
+        '<rect x="13" y="21" width="14" height="10" rx="2" fill="#38bdf8" stroke="#090e1a" stroke-width="2"/>' +
+        '<path d="M5 9h30l2 8H3l2-8z" fill="#ef4444" stroke="#090e1a" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<path d="M11 9l-1 8h6l1-8h-6zm12 0l1 8h6l-1-8h-6z" fill="#ffffff"/>' +
+        '</svg>';
+    }
+    if (name === 'bolt') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" fill="none">' +
+        '<path d="M22.5 4L8 22.5h10.5L16.5 36 32 17H21.2L22.5 4z" fill="#ffd028" stroke="#090e1a" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<path d="M21 8.5L13 19.5h5.5" stroke="#fff9c4" stroke-width="2" stroke-linecap="round" opacity="0.8"/>' +
+        '</svg>';
+    }
+    if (name === 'crown_coin') {
+      return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 36 36" fill="none">' +
+        '<circle cx="18" cy="18" r="15" fill="#fbbf24" stroke="#090e1a" stroke-width="2.6"/>' +
+        '<circle cx="18" cy="18" r="10.5" fill="#f59e0b" stroke="#fde68a" stroke-width="1.6"/>' +
+        '<path d="M12 22l1.5-8 4.5 3.5L22.5 14 24 22H12z" fill="#fffbeb" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '</svg>';
+    }
+    return getUiIconSvg(name, s);
+  }
+
+  function createArcadeBackdropHtml() {
+    return '<div class="fvh-arcade-backdrop" aria-hidden="true">' +
+      '<div class="fvh-arc-sky"></div>' +
+      '<div class="fvh-arc-floodlight left"></div>' +
+      '<div class="fvh-arc-floodlight right"></div>' +
+      '<div class="fvh-arc-crowd-band"></div>' +
+      '<div class="fvh-arc-turf"></div>' +
+      '</div>';
+  }
   // Shared Bottom Navigation Bar (5 Primary Tabs: ИГРАТЬ, ГАРДЕРОБ, МАГАЗИН, ЗАДАНИЯ, ПРОФИЛЬ)
   // ==========================================
 
@@ -3714,18 +3790,18 @@
         }
 
         card.innerHTML =
-          '<div class="fvh-upgrade-head">' +
+          '<div class="fvh-upgrade-head fvh-arc-skill-head">' +
           '  <div class="fvh-upgrade-title-box">' +
           '    <span class="fvh-upgrade-icon">' + sk.icon + '</span>' +
-          '    <div>' +
+          '    <div class="fvh-arc-skill-titles">' +
           '      <h3 class="fvh-upgrade-name">' + sk.name + '</h3>' +
-          '      <div class="fvh-upgrade-lvl-badge">' + (lang === 'ru' ? 'Уровень ' : 'Level ') + curL + ' / 10</div>' +
+          '      <span class="fvh-upgrade-lvl-badge">Lv. ' + curL + ' / 10</span>' +
           '    </div>' +
           '  </div>' +
-          '  <div style="text-align:right;">' +
-  '  <div class="fvh-upgrade-boost-val">' + curBoostText + (isMax ? '' : (' ➔ <span style="color:#00f0ff;">' + nextBoostText + '</span>')) + '</div>' +
-  '  <div class="fvh-upgrade-metric-chip">' + sk.metricLabel + ': <b style="color:#fff;">' + sk.curMetric + '</b>' + (isMax ? '' : (' ➔ <b style="color:#00f0ff;">' + sk.nextMetric + '</b>')) + '</div>' +
-  '</div>' +
+          '</div>' +
+          '<div class="fvh-arc-skill-statstrip">' +
+          '  <span class="fvh-arc-stat-metric">' + sk.metricLabel + ': <b>' + sk.curMetric + '</b>' + (isMax ? '' : (' → <b class="next">' + sk.nextMetric + '</b>')) + '</span>' +
+          '  <span class="fvh-arc-stat-pct">' + curBoostText + (isMax ? '' : (' → ' + nextBoostText)) + '</span>' +
           '</div>' +
           '<p class="fvh-upgrade-desc">' + sk.desc + '</p>' +
           '<div class="fvh-skill-bar-wrap">' +
@@ -4666,10 +4742,11 @@
     mainSeg.className = 'seg fvh-quest-top-nav fvh-quest-top-nav--3';
     mainSeg.style.marginBottom = '14px';
 
+    var langQ = getActiveLang();
     var mainTabs = [
-      { id: 'gameplay', icon: '⚡', label: tr('tabGameplay') },
-      { id: 'social', icon: '🌐', label: tr('tabSocialTasks') },
-      { id: 'referrals', icon: '👥', label: tr('tabInviteFriends') }
+      { id: 'gameplay', icon: '⚡', label: (langQ === 'ru' ? 'Карьера' : 'Career') },
+      { id: 'social', icon: '🌐', label: (langQ === 'ru' ? 'Соцсети' : 'Socials') },
+      { id: 'referrals', icon: '👥', label: (langQ === 'ru' ? 'Друзья' : 'Friends') }
     ];
 
     mainTabs.forEach(function (mt) {
@@ -5905,7 +5982,7 @@
         { id: 'skins', icon: 'cat_skins', label: (shopSport === 'footy' ? (isRuShop ? 'Формы' : 'Jerseys') : (isRuShop ? 'Майки' : 'Tanks')) },
         { id: 'stars', icon: 'star', label: (isRuShop ? 'За Звёзды' : 'For Stars') },
         { id: 'bundles', icon: 'cat_packs', label: tr('catBundles') },
-        { id: 'coins', icon: 'coin', label: tr('catCoins') }
+        { id: 'coins', icon: 'coin', label: (isRuShop ? 'Монеты' : 'Coins') }
       ];
       categories.forEach(function (c) {
         var btn = document.createElement('button');
@@ -7041,10 +7118,10 @@
     athletes.push(myEntry);
 
     var fallbackRivals = [
-      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=17.0.0-pro', isCurrentUser: false },
-      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=17.0.0-pro', isCurrentUser: false },
-      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=17.0.0-pro', isCurrentUser: false },
-      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=17.0.0-pro', isCurrentUser: false }
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=18.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=18.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=18.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=18.0.0-arcade', isCurrentUser: false }
     ];
     fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
@@ -7768,10 +7845,9 @@
     head.appendChild(title);
 
     var setBtn = document.createElement('button');
-    setBtn.className = 'btn icon';
-    setBtn.innerHTML = '⚙️';
+    setBtn.className = 'btn icon fvh-arc-head-gear';
+    setBtn.innerHTML = '⚙';
     setBtn.title = tr('settings');
-    setBtn.style.cssText = 'position:absolute;right:14px;top:10px;font-size:18px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;';
     setBtn.onclick = function () {
       app.audio.play('click');
       app.go('settings');
@@ -9236,7 +9312,7 @@
     body.className = 'page-body fvh-mode-page-body';
 
     var playerChosenChar = (app.store && app.store.data && (app.store.data.selectedCharacter || app.store.data.selectedTeam)) || curChar || 'footy';
-    var selSport = playerChosenChar;
+    var selSport = (curSettings && curSettings.preferredMode) || playerChosenChar;
     var selDiff = curSettings.difficulty || 'normal';
     var selMinutes = Number(curSettings.matchMinutes) || 2;
     var isPlayerFooty = (playerChosenChar === 'footy');
@@ -9280,9 +9356,9 @@
         '</div>' +
         '<div class="fvh-mode-lobby-meta fvh-mode-lobby-meta--center">' +
         '  <div class="fvh-mode-matchup-pill">' +
-        '    <span class="fvh-mu-side" style="color:' + (isPlayerFooty ? '#c6ff00' : '#ff5500') + ';">' + getUiIconSvg(isPlayerFooty ? 'nav_home_footy' : 'nav_home_hoops', 14) + ' <span>' + youTeamName + '</span></span>' +
+        '    <span class="fvh-mu-side" style="color:' + (isPlayerFooty ? '#38bdf8' : '#fb923c') + ';">' + getUiIconSvg(isPlayerFooty ? 'nav_home_footy' : 'nav_home_hoops', 14) + ' <span>' + youTeamName + '</span></span>' +
         '    <span class="fvh-mu-vs">VS</span>' +
-        '    <span class="fvh-mu-side" style="color:' + (!isPlayerFooty ? '#c6ff00' : '#ff5500') + ';"><span>' + cpuTeamName + '</span> ' + getUiIconSvg(isPlayerFooty ? 'nav_home_hoops' : 'nav_home_footy', 14) + '</span>' +
+        '    <span class="fvh-mu-side" style="color:' + (!isPlayerFooty ? '#38bdf8' : '#fb923c') + ';"><span>' + cpuTeamName + '</span> ' + getUiIconSvg(isPlayerFooty ? 'nav_home_hoops' : 'nav_home_footy', 14) + '</span>' +
         '  </div>' +
         '</div>';
 
@@ -9820,131 +9896,132 @@
     var isFooty = (curChar === 'footy');
 
     var screen = document.createElement('div');
-    screen.className = 'screen menu-bg';
+    screen.className = 'screen menu-bg fvh-style-a-menu';
     screen.dataset.id = 'menu';
+    screen.insertAdjacentHTML('afterbegin', createArcadeBackdropHtml());
 
-    // 1. Top Bar: Console Header with Official Emblem, Coins, Leaderboard, Profile, and Settings
+    // 1. Arcade Top HUD: Glossy Star Level + Profile Pill left, Crown Coins + Gear right
     var topbar = document.createElement('header');
-    topbar.className = 'fvh-topbar';
+    topbar.className = 'fvh-topbar fvh-arc-topbar';
     var playerDisplayName = (d.profile && d.profile.nickname) || d.playerName || (d.telegramUser && (d.telegramUser.first_name || d.telegramUser.username)) || 'Alim';
     var lvlInfo = getLevelInfo(d.xp || 0);
     var playerLevel = Math.max(Number(d.level || 1), Number((d.profile && d.profile.level) || 1), lvlInfo.level);
-    var shortName = playerDisplayName.length > 8 ? (playerDisplayName.slice(0, 7) + '…') : playerDisplayName;
+    var shortName = playerDisplayName.length > 9 ? (playerDisplayName.slice(0, 8) + '…') : playerDisplayName;
 
     topbar.innerHTML =
-      '<div class="fvh-topbar-brand" style="cursor:pointer;" title="FOOTY vs HOOPS">' +
-      getOfficialEmblemHtml() +
-      '<div class="logo-text">FOOTY <span class="dot">VS</span> HOOPS</div>' +
+      '<div class="fvh-arc-top-left">' +
+      '  <button class="fvh-pill fvh-btn-topbar-profile fvh-arc-lvl-pill" id="fvh-btn-profile" title="' + tr('profile') + '">' +
+      '    <span class="fvh-arc-star-badge">' + getArcadeIconSvg('star', 34) + '<b class="fvh-profile-lvl">' + playerLevel + '</b></span>' +
+      '    <span class="fvh-topbar-name-lvl">' +
+      '      <span class="fvh-profile-name">' + escapeHtml(shortName) + '</span>' +
+      '      <span class="fvh-topbar-xp-mini"><i class="fvh-topbar-xp-fill" style="width:' + Math.max(12, lvlInfo.pct) + '%;"></i></span>' +
+      '    </span>' +
+      '  </button>' +
       '</div>' +
-      '<div class="fvh-topbar-stats">' +
-      '<button class="fvh-pill gold" id="fvh-btn-coins" title="' + tr('shop') + '">' + getFvhCoinSvg('inline') + ' <span>' + (d.coins || 0).toLocaleString() + '</span><span class="fvh-coin-plus">+</span></button>' +
-      '<button class="fvh-pill icon-only" id="fvh-btn-leaderboard" title="' + tr('leaderboard') + '">' + getUiIconSvg('trophy', 17) + '</button>' +
-      '<button class="fvh-pill icon-only" id="fvh-btn-settings" title="' + tr('settings') + '">' + getUiIconSvg('settings', 17) + '</button>' +
-      '<button class="fvh-pill fvh-btn-topbar-profile" id="fvh-btn-profile" title="' + tr('profile') + '"><span class="fvh-topbar-avatar-mini">' + getPlayerAvatarHtml({ photoUrl: d.photoUrl || (d.telegramUser && d.telegramUser.photoUrl), character: curChar, extraClass: 'mini-avatar' }) + '</span><span class="fvh-topbar-name-lvl"><span class="fvh-profile-name">' + escapeHtml(shortName) + '</span><span class="fvh-topbar-xp-mini"><i class="fvh-topbar-xp-fill" style="width:' + lvlInfo.pct + '%;"></i></span></span><span class="fvh-profile-lvl">Lv.' + playerLevel + '</span></button>' +
+      '<div class="fvh-topbar-brand fvh-arc-stadium-sign" style="cursor:pointer;" title="FOOTY vs HOOPS">' +
+      '  <div class="logo-text">FOOTY <span class="dot">VS</span> HOOPS</div>' +
+      '</div>' +
+      '<div class="fvh-topbar-stats fvh-arc-top-right">' +
+      '  <button class="fvh-pill gold fvh-arc-coin-pill" id="fvh-btn-coins" title="' + tr('shop') + '">' +
+           getArcadeIconSvg('crown_coin', 22) + ' <span>' + (d.coins || 0).toLocaleString() + '</span><span class="fvh-coin-plus">+</span>' +
+      '  </button>' +
+      '  <button class="fvh-pill icon-only fvh-arc-gear-btn" id="fvh-btn-settings" title="' + tr('settings') + '">⚙</button>' +
       '</div>';
     screen.appendChild(topbar);
 
     topbar.querySelector('.fvh-topbar-brand').onclick = function () { app.showMenu(); };
     topbar.querySelector('#fvh-btn-coins').onclick = function () { app.audio.play('click'); app.go('shop'); };
-    topbar.querySelector('#fvh-btn-leaderboard').onclick = function () { app.audio.play('click'); app.go('leaderboard'); };
     topbar.querySelector('#fvh-btn-settings').onclick = function () { app.audio.play('click'); app.go('settings'); };
     topbar.querySelector('#fvh-btn-profile').onclick = function () { app.audio.play('click'); app.go('profile'); };
 
-    // 2. Open-Air Broadcast Split Home Hub (Left: Full 3D Stage + Side Rail · Right/Bottom: Asymmetric Bento Console)
-    var homeGrid = document.createElement('div');
-    homeGrid.className = 'fvh-home-grid ' + curChar;
+    // 2. Full-Bleed Brawl-Style Stadium Lobby: Left Floating Icons | Open 3D Center | Right Floating Icons
+    var arena = document.createElement('div');
+    arena.className = 'fvh-arcade-arena fvh-home-grid ' + curChar;
 
+    // Left Floating Arcade Dock (Задания, Топ, Набор/Airdrop)
+    var leftCol = document.createElement('div');
+    leftCol.className = 'fvh-arcade-side left';
+
+    var btnQuestsArc = document.createElement('button');
+    btnQuestsArc.type = 'button';
+    btnQuestsArc.className = 'fvh-arc-tile';
+    btnQuestsArc.innerHTML =
+      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('clipboard', 34) + '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Задания' : 'Quests') + '</span>';
+    btnQuestsArc.onclick = function () { app.audio.play('click'); app.go('quests'); };
+    leftCol.appendChild(btnQuestsArc);
+
+    var btnTopArc = document.createElement('button');
+    btnTopArc.type = 'button';
+    btnTopArc.id = 'fvh-btn-leaderboard';
+    btnTopArc.className = 'fvh-arc-tile';
+    btnTopArc.innerHTML =
+      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('trophy', 34) + '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Топ' : 'Rank') + '</span>';
+    btnTopArc.onclick = function () { app.audio.play('click'); app.go('leaderboard'); };
+    leftCol.appendChild(btnTopArc);
+
+    var airdropStats = calculateAirdropStats(d);
+    var airdropBanner = document.createElement('div');
+    airdropBanner.className = 'fvh-airdrop-banner ' + curChar;
+    airdropBanner.title = 'Play-to-Airdrop · ' + airdropStats.pts + ' PTS';
+    airdropBanner.innerHTML =
+      '<span class="fvh-arc-tile-box fvh-arc-tile-box--drop">' +
+        getArcadeIconSvg('chest', 34) +
+      '  <span class="fvh-arc-pts-tag">' + airdropStats.pts.toLocaleString() + '</span>' +
+      '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Набор' : 'Drop') + '</span>';
+    airdropBanner.onclick = function () { app.audio.play('click'); app.go('airdrop'); };
+    leftCol.appendChild(airdropBanner);
+
+    // Center Transparent Open 3D Stage (zero box frame trapping the character)
     var stage = document.createElement('section');
-    stage.className = 'fvh-hero-stage solo-stage compact';
+    stage.className = 'fvh-hero-stage solo-stage compact fvh-arc-center-stage';
 
     var heroCard = document.createElement('div');
     heroCard.className = 'fvh-hero-card solo-hero-compact ' + curChar;
 
-    // Equipped cosmetics labels (authoritative per chosen team, zero OVR)
     var eq = d.equipped || {};
     var activeKitId = resolveEquippedItemId(eq, 'skins', curChar);
     var equippedJersey = getItemLabelById(activeKitId, isFooty ? 'Классика #10' : 'Классика #23');
-
     var charPortraitHtml = getCharacterDisplayHtml(curChar, null, { showJerseyTag: false });
-
     var footyActive = isFooty ? ' active' : '';
     var hoopsActive = !isFooty ? ' active' : '';
-
-    var myClubTag = lang === 'ru' ? 'МОЙ КЛУБ' : 'MY CLUB';
-    var rivalClubTag = lang === 'ru' ? 'СОПЕРНИК' : 'RIVAL';
+    var myClubTag = lang === 'ru' ? 'МОЙ' : 'MINE';
+    var rivalClubTag = lang === 'ru' ? 'ВРАГ' : 'FOE';
 
     heroCard.innerHTML =
-      '<div class="fvh-rivalry-bar-symmetrical fvh-solo-compact-header">' +
-      '  <div class="fvh-rival-side footy' + footyActive + '" data-side="footy" title="' + (isFooty ? (lang === 'ru' ? 'Ваш атлет FOOTY' : 'Your FOOTY Athlete') : (lang === 'ru' ? 'Соперник FOOTY' : 'Rival FOOTY')) + '">' +
+      '<div class="fvh-rivalry-bar-symmetrical fvh-solo-compact-header fvh-arc-vs-ribbon">' +
+      '  <div class="fvh-rival-side footy' + footyActive + '" data-side="footy">' +
       '    <div class="fvh-rival-brand">' +
-      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_footy', 15) + '</span>' +
+      '      <span class="fvh-rival-icon">' + getUiIconSvg('nav_home_footy', 14) + '</span>' +
       '      <span class="fvh-rival-name">FOOTY</span>' +
       '      <span class="fvh-rival-role-tag">' + (isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '    </div>' +
       '  </div>' +
       '  <div class="fvh-rivalry-center-badge">' +
-      '    <button type="button" class="fvh-team-switch-btn" title="' + (lang === 'ru' ? 'Война клубов и рейтинг' : 'Club War & Leaderboard') + '">VS</button>' +
+      '    <button type="button" class="fvh-team-switch-btn">VS</button>' +
       '  </div>' +
-      '  <div class="fvh-rival-side hoops' + hoopsActive + '" data-side="hoops" title="' + (!isFooty ? (lang === 'ru' ? 'Ваш атлет HOOPS' : 'Your HOOPS Athlete') : (lang === 'ru' ? 'Соперник HOOPS' : 'Rival HOOPS')) + '">' +
+      '  <div class="fvh-rival-side hoops' + hoopsActive + '" data-side="hoops">' +
       '    <div class="fvh-rival-brand">' +
       '      <span class="fvh-rival-role-tag">' + (!isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '      <span class="fvh-rival-name">HOOPS</span>' +
-      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_hoops', 15) + '</span>' +
+      '      <span class="fvh-rival-icon">' + getUiIconSvg('nav_home_hoops', 14) + '</span>' +
       '    </div>' +
       '  </div>' +
       '</div>' +
-      '<div class="solo-avatar-box fvh-open-arena-stage">' +
+      '<div class="solo-avatar-box fvh-open-arena-stage fvh-arc-open-hero">' +
       '  <div class="fvh-hero-spotlight"></div>' +
       '  <div class="fvh-hero-podium-disc"></div>' +
-      charPortraitHtml +
-      '  <div class="fvh-hero-side-rail">' +
-      '    <button type="button" class="fvh-rail-btn primary fvh-hero-locker-btn" title="' + (lang === 'ru' ? 'Гардероб и формы' : 'Locker & Kits') + '">' +
-      '      <span class="fvh-rail-ico">' + getUiIconSvg('jersey', 17) + '</span>' +
-      '      <span class="fvh-rail-lbl">' + (lang === 'ru' ? 'Форма' : 'Gear') + '</span>' +
-      '    </button>' +
-      '    <button type="button" class="fvh-rail-btn fvh-hero-skills-btn" title="' + (lang === 'ru' ? 'Прокачка навыков' : 'Skill Training') + '">' +
-      '      <span class="fvh-rail-ico">⚡</span>' +
-      '      <span class="fvh-rail-lbl">Lv.' + playerLevel + '</span>' +
-      '    </button>' +
-      '    <button type="button" class="fvh-rail-btn fvh-rail-top-btn" title="' + tr('leaderboard') + '">' +
-      '      <span class="fvh-rail-ico">' + getUiIconSvg('trophy', 16) + '</span>' +
-      '      <span class="fvh-rail-lbl">' + (lang === 'ru' ? 'Топ' : 'Rank') + '</span>' +
-      '    </button>' +
-      '  </div>' +
+         charPortraitHtml +
       '</div>' +
-      '<div class="fvh-equipped-preview-bar">' +
+      '<div class="fvh-equipped-preview-bar fvh-arc-kit-badge">' +
       '  <div class="fvh-equipped-kit-info">' +
       '    <span class="fvh-kit-dot"></span>' +
-      '    <span class="fvh-kit-prefix">' + (isFooty ? 'FOOTY #10' : 'HOOPS #23') + '</span>' +
       '    <strong>' + escapeHtml(equippedJersey) + '</strong>' +
       '  </div>' +
-      '  <span class="fvh-kit-swap-hint">' + (lang === 'ru' ? 'Сменить ➔' : 'Swap ➔') + '</span>' +
       '</div>';
 
-    var heroSkillsBtn = heroCard.querySelector('.fvh-hero-skills-btn');
-    if (heroSkillsBtn) {
-      heroSkillsBtn.onclick = function (e) {
-        e.stopPropagation();
-        app.audio.play('click');
-        app.go('upgrades');
-      };
-    }
-    var heroLockerBtn = heroCard.querySelector('.fvh-hero-locker-btn');
-    if (heroLockerBtn) {
-      heroLockerBtn.onclick = function (e) {
-        e.stopPropagation();
-        app.audio.play('click');
-        app.openCharacterLocker(curChar);
-      };
-    }
-    var railTopBtn = heroCard.querySelector('.fvh-rail-top-btn');
-    if (railTopBtn) {
-      railTopBtn.onclick = function (e) {
-        e.stopPropagation();
-        app.audio.play('click');
-        app.go('leaderboard');
-      };
-    }
     var teamSwitchBtn = heroCard.querySelector('.fvh-team-switch-btn');
     if (teamSwitchBtn) {
       teamSwitchBtn.onclick = function (e) {
@@ -9953,7 +10030,6 @@
         app.go('leaderboard');
       };
     }
-
     heroCard.querySelectorAll('.fvh-rival-side').forEach(function (sideEl) {
       sideEl.onclick = function (e) {
         e.stopPropagation();
@@ -9961,7 +10037,6 @@
         app.openCharacterLocker(curChar);
       };
     });
-
     heroCard.style.cursor = 'pointer';
     heroCard.onclick = function () {
       app.audio.play('click');
@@ -9973,76 +10048,89 @@
     };
 
     stage.appendChild(heroCard);
-    homeGrid.appendChild(stage);
 
-    // 3. Asymmetric Command Console (Right column on Desktop, Lower deck on Mobile)
-    var commandCol = document.createElement('div');
-    commandCol.className = 'fvh-command-column ' + curChar;
+    // Compact live Club War ticker sleekly under center hero
+    stage.appendChild(createRivalryTicker(app));
 
-    var actionDeck = document.createElement('div');
-    actionDeck.className = 'fvh-action-deck';
+    // Right Floating Arcade Dock (Гардероб, Магазин, Навыки)
+    var rightCol = document.createElement('div');
+    rightCol.className = 'fvh-arcade-side right';
+
+    var btnLockerArc = document.createElement('button');
+    btnLockerArc.type = 'button';
+    btnLockerArc.className = 'fvh-arc-tile fvh-hero-locker-btn';
+    btnLockerArc.innerHTML =
+      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('jersey', 34) + '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Гардероб' : 'Locker') + '</span>';
+    btnLockerArc.onclick = function () { app.audio.play('click'); app.openCharacterLocker(curChar); };
+    rightCol.appendChild(btnLockerArc);
+
+    var btnShopArc = document.createElement('button');
+    btnShopArc.type = 'button';
+    btnShopArc.className = 'fvh-arc-tile';
+    btnShopArc.innerHTML =
+      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('shop_stall', 34) + '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Магазин' : 'Shop') + '</span>';
+    btnShopArc.onclick = function () { app.audio.play('click'); app.go('shop'); };
+    rightCol.appendChild(btnShopArc);
+
+    var btnSkillsArc = document.createElement('button');
+    btnSkillsArc.type = 'button';
+    btnSkillsArc.className = 'fvh-arc-tile fvh-hero-skills-btn';
+    btnSkillsArc.innerHTML =
+      '<span class="fvh-arc-tile-box">' + getArcadeIconSvg('bolt', 34) + '</span>' +
+      '<span class="fvh-arc-tile-lbl">' + (lang === 'ru' ? 'Навыки' : 'Skills') + '</span>';
+    btnSkillsArc.onclick = function () { app.audio.play('click'); app.go('upgrades'); };
+    rightCol.appendChild(btnSkillsArc);
+
+    arena.appendChild(leftCol);
+    arena.appendChild(stage);
+    arena.appendChild(rightCol);
+    screen.appendChild(arena);
+
+    // 3. Bottom Brawl-Style Launch Row (Sport Switcher Pill left + Giant 3D Golden Play CTA right; NO bottom tab bar!)
+    var launchRow = document.createElement('div');
+    launchRow.className = 'fvh-arcade-bottom-bar fvh-action-deck';
+
+    var activeLaunchSport = (d.settings && d.settings.preferredMode) || curChar;
+    var modeSwitchBtn = document.createElement('button');
+    modeSwitchBtn.type = 'button';
+    modeSwitchBtn.className = 'fvh-arcade-mode-pill ' + activeLaunchSport;
+    function renderModePill() {
+      var isFootyMode = (activeLaunchSport === 'footy');
+      modeSwitchBtn.className = 'fvh-arcade-mode-pill ' + activeLaunchSport;
+      modeSwitchBtn.innerHTML =
+        '<span class="fvh-amp-ico">' + getUiIconSvg(isFootyMode ? 'nav_home_footy' : 'nav_home_hoops', 20) + '</span>' +
+        '<span class="fvh-amp-txt">' + (isFootyMode ? (lang === 'ru' ? 'Футбол' : 'Football') : (lang === 'ru' ? 'Баскетбол' : 'Basketball')) + '</span>' +
+        '<span class="fvh-amp-caret">▾</span>';
+    }
+    renderModePill();
+    modeSwitchBtn.onclick = function () {
+      app.audio.play('click');
+      activeLaunchSport = (activeLaunchSport === 'footy') ? 'hoops' : 'footy';
+      app.store.update(function (sd) {
+        if (!sd.settings) sd.settings = {};
+        sd.settings.preferredMode = activeLaunchSport;
+      });
+      renderModePill();
+    };
+    launchRow.appendChild(modeSwitchBtn);
 
     var playBtn = document.createElement('button');
-    playBtn.className = 'fvh-btn-play-hero ' + curChar;
-    var playTitle = lang === 'ru' ? 'ИГРАТЬ' : 'PLAY MATCH';
-    var playSub = lang === 'ru' ? 'Футбол и Баскетбол · 1v1 Арена' : 'Football & Basketball · 1v1 Arena';
-
+    playBtn.className = 'fvh-btn-play-hero fvh-arc-play-cta ' + curChar;
+    var playTitle = lang === 'ru' ? 'ИГРАТЬ!' : 'PLAY!';
     playBtn.innerHTML =
       '<div class="play-row">' +
-      '  <span class="play-icon">' + getUiIconSvg('play', 18) + '</span>' +
       '  <span class="play-text">' + playTitle + '</span>' +
-      '</div>' +
-      '<span class="play-sub">' + playSub + '</span>';
-
+      '</div>';
     playBtn.onclick = function () {
       app.audio.play('click');
       app.showModeSelect();
     };
-    actionDeck.appendChild(playBtn);
-    commandCol.appendChild(actionDeck);
+    launchRow.appendChild(playBtn);
+    screen.appendChild(launchRow);
 
-    // 3.5 Side-by-Side Bento Pair: Airdrop Ticket + Club War Live Meter
-    var bentoPair = document.createElement('div');
-    bentoPair.className = 'fvh-bento-pair';
-
-    var airdropStats = calculateAirdropStats(d);
-    var airdropBanner = document.createElement('div');
-    airdropBanner.className = 'fvh-airdrop-banner ' + curChar;
-    var airdropTokenTag = isFooty ? '$FOOTY' : '$HOOPS';
-
-    airdropBanner.innerHTML =
-      '<div class="fvh-airdrop-banner-left">' +
-      '  <div class="fvh-airdrop-banner-icon">' + getUiIconSvg('coin', 22) + '</div>' +
-      '  <div class="fvh-airdrop-banner-text">' +
-      '    <div class="fvh-airdrop-banner-title">AIRDROP · ' + airdropTokenTag + '</div>' +
-      '    <div class="fvh-airdrop-banner-sub">' +
-      (lang === 'ru'
-        ? '<b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · ' + airdropStats.multiplier
-        : '<b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · ' + airdropStats.multiplier) +
-      '    </div>' +
-      '  </div>' +
-      '</div>' +
-      '<button type="button" class="fvh-airdrop-banner-badge">' + (lang === 'ru' ? 'Дроп →' : 'Drop →') + '</button>';
-
-    airdropBanner.onclick = function () {
-      app.audio.play('click');
-      app.go('airdrop');
-    };
-    bentoPair.appendChild(airdropBanner);
-
-    // 5. Token Rivalry Compact Ticker inside Bento Pair
-    bentoPair.appendChild(createRivalryTicker(app));
-    commandCol.appendChild(bentoPair);
-    homeGrid.appendChild(commandCol);
-    screen.appendChild(homeGrid);
-
-    // Bottom Spacer for iOS WebKit Telegram Mini App safe scrolling
-    screen.appendChild(createScrollBottomSpacer());
-
-    // Unified Persistent Bottom Navigation
-    screen.appendChild(createSharedBottomNav('menu', app));
-
-    // Show screen
+    // Show screen (no bottom navigation bar on Main Menu!)
     app.show(screen, 'menu');
 
     // Mount instant cached interactive 3D athlete showcase on Main Menu hero card
