@@ -3,8 +3,8 @@ import { GLTFLoader } from '../assets/vendor/three/GLTFLoader.js';
 import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
-const MODEL_VER = '20.0.0-arcade';
-const ATLAS_VER = '20.0.0-arcade';
+const MODEL_VER = '21.0.0-arcade';
+const ATLAS_VER = '21.0.0-arcade';
 
 const GLB_URLS = {
   footy: `/assets/characters/footy10.glb?v=${MODEL_VER}`,

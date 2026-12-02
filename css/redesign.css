@@ -15518,3 +15518,331 @@ button:active, .btn:active, .fvh-pill:active, .fvh-nav-item:active {
 .screen.solid.page-screen .fvh-bottom-nav {
   display: none !important;
 }
+
+/* ============================================================================
+   v21.0: PROFILE VARIANT B (WINRATE SPEEDOMETER) & 3D STADIUM MENU BACKDROP
+   ============================================================================ */
+
+/* Rich 3D Stadium Panorama Background for Main Menu */
+.screen.menu-bg.fvh-style-a-menu > .fvh-arcade-backdrop {
+  background:
+    radial-gradient(ellipse 88% 72% at 50% 42%, rgba(9, 17, 46, 0.04) 0%, rgba(5, 11, 32, 0.50) 100%),
+    url('../assets/ui/menu_stadium_bg.png?v=21.0.0-arcade') center 46% / cover no-repeat !important;
+}
+
+.fvh-style-a-menu .fvh-arc-sky,
+.fvh-style-a-menu .fvh-arc-crowd-band,
+.fvh-style-a-menu .fvh-arc-turf {
+  display: none !important;
+}
+
+.fvh-style-a-menu .fvh-arc-floodlight {
+  opacity: 0.34 !important;
+  mix-blend-mode: screen !important;
+}
+
+/* Profile B — Banner ID Card */
+.fvh-profile-id-card.fvh-profile-b-banner {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding: 13px 14px 11px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, #1b2f6e 0%, #101d47 100%) !important;
+  border: 2.5px solid #080d1a !important;
+  box-shadow: 0 4.5px 0 #080d1a, inset 0 1.5px 0 rgba(255, 255, 255, 0.16) !important;
+  margin-bottom: 12px !important;
+}
+
+.fvh-profile-b-toprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fvh-profile-b-id-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fvh-profile-b-avatar {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 14px !important;
+  border: 2.5px solid #38bdf8 !important;
+  background: linear-gradient(180deg, #1e3a8a, #0f172a) !important;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fvh-profile-id-card.fvh-profile-b-banner.hoops .fvh-profile-b-avatar {
+  border-color: #fb923c !important;
+}
+
+.fvh-profile-b-user {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fvh-profile-b-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.fvh-profile-b-name-row .fvh-profile-name-text {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fvh-profile-b-pencil {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.2) !important;
+  color: #7dd3fc !important;
+  font-size: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0 !important;
+}
+
+.fvh-profile-b-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fvh-pb-star {
+  color: #facc15;
+}
+
+.fvh-profile-b-xp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fvh-profile-b-xp .fvh-profile-xp-bar {
+  flex: 1 1 auto;
+  height: 7px !important;
+  border-radius: 99px !important;
+  background: #080f28 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  overflow: hidden;
+}
+
+.fvh-profile-b-xplbl {
+  font-size: 10px;
+  font-weight: 900;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+/* Profile B — Speedometer Winrate Card */
+.fvh-card-panel.fvh-profile-b-gauge-card {
+  padding: 16px 14px 14px !important;
+  border-radius: 20px !important;
+  background: linear-gradient(180deg, #162860 0%, #0d183d 100%) !important;
+  border: 2.5px solid #080d1a !important;
+  box-shadow: 0 5px 0 #080d1a, inset 0 1.5px 0 rgba(255, 255, 255, 0.14) !important;
+  margin-bottom: 12px !important;
+}
+
+.fvh-profile-b-gauge-grid {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.fvh-profile-b-donut {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fvh-pb-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.25));
+}
+
+.fvh-pb-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.fvh-pb-center strong {
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-shadow: 0 2px 0 #080d1a;
+}
+
+.fvh-pb-center span {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.fvh-profile-b-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fvh-pb-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(8, 15, 40, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.fvh-pb-mlbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.fvh-pb-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-style: normal;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fvh-pb-metric-row b {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.fvh-pb-metric-row b.win {
+  color: #4ade80;
+}
+
+.fvh-pb-metric-row b small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.fvh-profile-b-split {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.fvh-pb-split-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+
+.fvh-dual-bar.fvh-pb-dual-bar {
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+  background: #080f28;
+  border: 1.5px solid #050914;
+}
+
+.fvh-dual-bar.fvh-pb-dual-bar .fvh-dual-footy {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  transition: width 0.3s ease;
+}
+
+.fvh-dual-bar.fvh-pb-dual-bar .fvh-dual-hoops {
+  background: linear-gradient(90deg, #f97316, #fb923c);
+  transition: width 0.3s ease;
+}
+
+/* Profile B — Dual Action Buttons */
+.fvh-profile-b-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.fvh-pb-cta {
+  height: 48px;
+  border-radius: 14px;
+  border: 2.5px solid #080d1a;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  text-transform: uppercase;
+  box-shadow: 0 4px 0 #080d1a, inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.fvh-pb-cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #080d1a;
+}
+
+.fvh-pb-cta.gold {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #1c1002;
+}
+
+.fvh-pb-cta.cyan {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}

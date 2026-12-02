@@ -7226,10 +7226,10 @@
     athletes.push(myEntry);
 
     var fallbackRivals = [
-      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=20.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=20.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=20.0.0-arcade', isCurrentUser: false },
-      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=20.0.0-arcade', isCurrentUser: false }
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=21.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=21.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=21.0.0-arcade', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=21.0.0-arcade', isCurrentUser: false }
     ];
     fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
@@ -7995,8 +7995,13 @@
     var lang = getActiveLang();
     var totalPacksCount = (d.packs || []).length;
 
+    var goals = Math.max(0, Number(stats.goals || d.goals || 0));
+    var baskets = Math.max(0, Number(stats.baskets || stats.points || d.baskets || 0));
+    var dropStats = calculateAirdropStats(d);
+    var curCoins = Math.max(0, Number(d.coins || 0));
+
     var idCard = document.createElement('div');
-    idCard.className = 'fvh-profile-id-card fvh-profile-id-card--pro ' + chosenTeam;
+    idCard.className = 'fvh-profile-id-card fvh-profile-b-banner ' + chosenTeam;
     var curXp = Math.max(0, Number(d.xp || 0));
     var lvlInfo = getLevelInfo(curXp);
     var calcLvl = lvlInfo.level;
@@ -8007,55 +8012,116 @@
     var xpPct = isMaxLvl ? 100 : lvlInfo.pct;
 
     idCard.innerHTML =
-      '<div class="fvh-profile-avatar-wrap">' +
-      '  <div class="fvh-profile-avatar-thumb" style="overflow:hidden;border-radius:50%;">' +
-           getPlayerAvatarHtml({ photoUrl: userPhotoUrl, character: chosenTeam, extraClass: 'profile-avatar' }) +
-      '  </div>' +
-      '  <div class="fvh-profile-lvl-badge">Lv.' + displayLvl + '</div>' +
-      '</div>' +
-      '<div class="fvh-profile-id-info" style="flex:1;min-width:190px;">' +
-      '  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
-      '    <div class="fvh-profile-title-tag" style="display:inline-flex;align-items:center;gap:5px;font-weight:900;color:' + (isFooty ? '#38bdf8' : '#fb923c') + ';">' + getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 14) + ' <span>' + (isFooty ? 'FOOTY · $FOOTY' : 'HOOPS · $HOOPS') + '</span></div>' +
-      '    <button class="fvh-btn-edit-name" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:8px;color:#38bdf8;font-size:11px;font-weight:800;padding:4px 10px;cursor:pointer;">' + (lang === 'ru' ? '✎ Изменить' : '✎ Edit') + '</button>' +
-      '  </div>' +
-      '  <h2 class="fvh-profile-name-text" style="margin:4px 0 2px;font-size:21px;font-weight:900;color:#fff;">' + escapeHtml(currentNickname) + '</h2>' +
-      '  <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">' + (tgHandle ? escapeHtml(tgHandle) + ' · ' : '') + tr('teamLockedBadge') + '</div>' +
-      '  <div class="fvh-profile-xp-wrap">' +
-      '    <div class="fvh-profile-xp-head">' +
-      '      <span>' + (isMaxLvl ? (lang === 'ru' ? 'МАКС. УРОВЕНЬ 30' : 'MAX LEVEL 30') : (lang === 'ru' ? 'Уровень ' + displayLvl + ' · Опыт' : 'Level ' + displayLvl + ' · XP')) + '</span>' +
-      '      <span>' + (isMaxLvl ? curXp + ' XP' : (xpRest + ' / ' + xpNeed + ' XP')) + '</span>' +
+      '<div class="fvh-profile-b-toprow">' +
+      '  <div class="fvh-profile-b-id-left">' +
+      '    <div class="fvh-profile-avatar-thumb fvh-profile-b-avatar">' +
+             getPlayerAvatarHtml({ photoUrl: userPhotoUrl, character: chosenTeam, extraClass: 'profile-avatar' }) +
       '    </div>' +
-      '    <div class="fvh-profile-xp-bar"><div class="fvh-profile-xp-fill ' + chosenTeam + '" style="width:' + xpPct + '%;"></div></div>' +
+      '    <div class="fvh-profile-b-user">' +
+      '      <div class="fvh-profile-b-name-row">' +
+      '        <h2 class="fvh-profile-name-text">' + escapeHtml(currentNickname) + '</h2>' +
+      '        <button type="button" class="fvh-btn-edit-name fvh-profile-b-pencil" title="' + (lang === 'ru' ? 'Изменить имя' : 'Edit name') + '">✎</button>' +
+      '      </div>' +
+      '      <div class="fvh-profile-b-sub">' +
+      '        <span class="fvh-pb-star">★</span> ' +
+               (lang === 'ru' ? 'Уровень ' : 'Level ') + displayLvl + ' · <strong style="color:' + (isFooty ? '#38bdf8' : '#fb923c') + ';">' + tokenSym + '</strong>' +
+               (tgHandle ? ' · ' + escapeHtml(tgHandle) : '') +
+      '      </div>' +
+      '    </div>' +
       '  </div>' +
-      (totalPacksCount > 0 ? '<div style="margin-top:8px;"><span class="fvh-packs-count-pill">' + tr('packsAvailable', { n: totalPacksCount }) + '</span></div>' : '') +
+      '  <button type="button" class="fvh-wallet-pill gold fvh-btn-profile-coins" style="cursor:pointer;" title="' + tr('catCoins') + '">' +
+           getFvhCoinSvg('inline') + ' <span>' + curCoins.toLocaleString() + '</span>' +
+      '  </button>' +
+      '</div>' +
+      '<div class="fvh-profile-b-xp">' +
+      '  <div class="fvh-profile-xp-bar"><div class="fvh-profile-xp-fill ' + chosenTeam + '" style="width:' + xpPct + '%;"></div></div>' +
+      '  <span class="fvh-profile-b-xplbl">' + (isMaxLvl ? 'MAX' : (xpRest + '/' + xpNeed + ' XP')) + '</span>' +
       '</div>';
+    var coinBtn = idCard.querySelector('.fvh-btn-profile-coins');
+    if (coinBtn) {
+      coinBtn.onclick = function () {
+        app.audio.play('click');
+        app.go('shop');
+      };
+    }
     body.appendChild(idCard);
 
-    // 1.5 Career Records Upfront (immediately visible above wallets on desktop & mobile!)
+    // 1.5 Profile Variant B — Winrate Speedometer Donut + Records + Dual Sport Share
+    var gaugeRadius = 46;
+    var gaugeCirc = 2 * Math.PI * gaugeRadius;
+    var clampedWin = Math.max(0, Math.min(100, Number(winPct || 0)));
+    var gaugeOffset = gaugeCirc * (1 - (clampedWin / 100));
+    var gStop1 = isFooty ? '#22c55e' : '#f59e0b';
+    var gStop2 = isFooty ? '#00f0ff' : '#fb923c';
+
     var statsCard = document.createElement('div');
-    statsCard.className = 'fvh-card-panel fvh-profile-stats-top';
+    statsCard.className = 'fvh-card-panel fvh-profile-b-gauge-card';
     statsCard.innerHTML =
-      '<div class="fvh-panel-head" style="display:flex;justify-content:space-between;align-items:center;">' +
-      '  <span style="display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg('trophy', 16) + ' <span>' + tr('statRecords') + '</span></span>' +
-      '  <span style="font-size:11px;color:#94a3b8;font-weight:700;">' + (lang === 'ru' ? 'Статистика сезона' : 'Season Stats') + '</span>' +
+      '<div class="fvh-profile-b-gauge-grid">' +
+      '  <div class="fvh-profile-b-donut">' +
+      '    <svg viewBox="0 0 120 120" class="fvh-pb-svg" aria-hidden="true">' +
+      '      <defs>' +
+      '        <linearGradient id="fvhPbGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '          <stop offset="0%" stop-color="' + gStop1 + '"/>' +
+      '          <stop offset="100%" stop-color="' + gStop2 + '"/>' +
+      '        </linearGradient>' +
+      '      </defs>' +
+      '      <circle cx="60" cy="60" r="' + gaugeRadius + '" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="11"/>' +
+      (clampedWin > 0
+        ? '<circle cx="60" cy="60" r="' + gaugeRadius + '" fill="none" stroke="url(#fvhPbGaugeGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + gaugeCirc.toFixed(2) + '" stroke-dashoffset="' + gaugeOffset.toFixed(2) + '" transform="rotate(-90 60 60)"/>'
+        : '<circle cx="60" cy="60" r="' + gaugeRadius + '" fill="none" stroke="' + gStop2 + '" stroke-width="11" stroke-opacity="0.28" stroke-dasharray="14 ' + (gaugeCirc - 14).toFixed(2) + '" stroke-linecap="round" transform="rotate(-90 60 60)"/>') +
+      '    </svg>' +
+      '    <div class="fvh-pb-center">' +
+      '      <strong style="color:' + (isFooty ? '#4ade80' : '#fbbf24') + ';">' + clampedWin + '%</strong>' +
+      '      <span>' + (lang === 'ru' ? 'ПОБЕД' : 'WINRATE') + '</span>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="fvh-profile-b-metrics">' +
+      '    <div class="fvh-pb-metric-row">' +
+      '      <span class="fvh-pb-mlbl"><i class="fvh-pb-ico" style="background:rgba(99,102,241,0.22);color:#a5b4fc;">🎮</i> ' + tr('matches') + '</span>' +
+      '      <b>' + totalMatches + '</b>' +
+      '    </div>' +
+      '    <div class="fvh-pb-metric-row">' +
+      '      <span class="fvh-pb-mlbl"><i class="fvh-pb-ico" style="background:rgba(250,204,21,0.2);color:#fde047;">🏆</i> ' + tr('victories') + '</span>' +
+      '      <b class="win">' + totalWins + '</b>' +
+      '    </div>' +
+      '    <div class="fvh-pb-metric-row">' +
+      '      <span class="fvh-pb-mlbl"><i class="fvh-pb-ico" style="background:rgba(56,189,248,0.18);color:#38bdf8;">⚽</i> ' + (lang === 'ru' ? 'Голы / Очки' : 'Goals / Pts') + '</span>' +
+      '      <b>' + goals + ' <small>/</small> ' + baskets + '</b>' +
+      '    </div>' +
+      '  </div>' +
       '</div>' +
-      '<div class="fvh-stats-kpi-grid">' +
-      '<div class="fvh-kpi-item"><small>' + tr('matches') + '</small><b>' + totalMatches + '</b></div>' +
-      '<div class="fvh-kpi-item win"><small>' + tr('victories') + '</small><b>' + totalWins + '</b></div>' +
-      '<div class="fvh-kpi-item loss"><small>' + tr('defeats') + '</small><b>' + totalLosses + '</b></div>' +
-      '<div class="fvh-kpi-item rate"><small>' + tr('winRate') + '</small><b>' + winPct + '%</b></div>' +
-      '</div>' +
-      '<div style="margin-top:12px;">' +
-      '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-bottom:5px;font-weight:800;">' +
-      '<span style="color:#38bdf8;display:inline-flex;align-items:center;gap:4px;">' + getUiIconSvg('nav_home_footy', 13) + ' <span>' + tr('football') + ' (' + wF + ')</span></span>' +
-      '<span style="color:#fb923c;display:inline-flex;align-items:center;gap:4px;">' + getUiIconSvg('nav_home_hoops', 13) + ' <span>' + tr('basketball') + ' (' + wH + ')</span></span>' +
-      '</div>' +
-      '<div class="fvh-dual-bar" style="height:8px;border-radius:6px;overflow:hidden;background:#0f172a;display:flex;border:1px solid rgba(255,255,255,0.1);">' +
-      '<div class="fvh-dual-footy" style="width:' + pctF + '%;background:linear-gradient(90deg,#0284c7,#00f0ff);transition:width 0.3s ease;"></div>' +
-      '<div class="fvh-dual-hoops" style="width:' + pctH + '%;background:linear-gradient(90deg,#f97316,#ea580c);transition:width 0.3s ease;"></div>' +
-      '</div>' +
+      '<div class="fvh-profile-b-split">' +
+      '  <div class="fvh-pb-split-labels">' +
+      '    <span style="color:#4ade80;">⚽ ' + tr('football') + ' (' + pctF + '%)</span>' +
+      '    <span style="color:#fb923c;">' + tr('basketball') + ' (' + pctH + '%) 🏀</span>' +
+      '  </div>' +
+      '  <div class="fvh-dual-bar fvh-pb-dual-bar">' +
+      '    <div class="fvh-dual-footy" style="width:' + pctF + '%;"></div>' +
+      '    <div class="fvh-dual-hoops" style="width:' + pctH + '%;"></div>' +
+      '  </div>' +
       '</div>';
     body.appendChild(statsCard);
+
+    // Dual Arcade CTA Buttons (В МАГАЗИН | DROP PTS)
+    var actionRow = document.createElement('div');
+    actionRow.className = 'fvh-profile-b-actions';
+    actionRow.innerHTML =
+      '<button type="button" class="fvh-pb-cta gold fvh-btn-profile-shop">' +
+        getUiIconSvg('cart', 16) + ' <span>' + (lang === 'ru' ? 'В МАГАЗИН' : 'SHOP') + '</span>' +
+      '</button>' +
+      '<button type="button" class="fvh-pb-cta cyan fvh-btn-profile-airdrop-hub">' +
+        getFvhCoinSvg('inline') + ' <span>DROP: ' + dropStats.pts + '</span>' +
+      '</button>';
+    actionRow.querySelector('.fvh-btn-profile-shop').onclick = function () {
+      app.audio.play('click');
+      app.go('shop');
+    };
+    actionRow.querySelector('.fvh-btn-profile-airdrop-hub').onclick = function () {
+      app.audio.play('click');
+      app.go('airdrop');
+    };
+    body.appendChild(actionRow);
 
     // Edit Name Modal Handler
     var editBtn = idCard.querySelector('.fvh-btn-edit-name');
@@ -8108,82 +8174,42 @@
       };
     }
 
-    // Economy & Wallet Section Header
+    // Secondary Web3 / Wallet Section below primary Profile B fold
     var ecoGrid = document.createElement('div');
     ecoGrid.className = 'fvh-profile-economy-grid';
 
-    // 2. FvH Coins Balance Card (Distinct from blockchain tokens)
-    var coinsCard = document.createElement('div');
-    coinsCard.className = 'fvh-card-panel';
-    coinsCard.style.background = 'linear-gradient(135deg, rgba(255,200,0,0.08) 0%, rgba(15,23,42,0.95) 100%)';
-    coinsCard.style.border = '1.5px solid rgba(255,200,0,0.3)';
-    coinsCard.style.display = 'flex';
-    coinsCard.style.alignItems = 'center';
-    coinsCard.style.justifyContent = 'space-between';
-    coinsCard.style.padding = '14px 18px';
-    coinsCard.style.marginBottom = '0';
-
-    coinsCard.innerHTML =
-      '<div style="display:flex;align-items:center;gap:12px;">' +
-      '  <div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;">' + getFvhCoinSvg('thumb') + '</div>' +
-      '  <div>' +
-      '    <div style="font-size:11px;color:#94a3b8;font-weight:700;text-transform:uppercase;">' + tr('catCoins') + '</div>' +
-      '    <div style="font-size:20px;font-weight:900;color:#facc15;margin-top:2px;">' + (d.coins || 0).toLocaleString() + ' FvH</div>' +
-      '  </div>' +
-      '</div>' +
-      '<button class="btn primary small fvh-btn-profile-shop" style="font-weight:800;padding:8px 14px;display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg('cart', 14) + ' <span>' + tr('visitShopBtn') + '</span></button>';
-
-    coinsCard.querySelector('.fvh-btn-profile-shop').onclick = function () {
-      app.audio.play('click');
-      app.go('shop');
-    };
-    ecoGrid.appendChild(coinsCard);
-
-    // 3. Team Token Balance Card ($FOOTY or $HOOPS only, with Withdraw button)
+    // Faction Token Balance Card ($FOOTY or $HOOPS with Withdraw notice)
     var tokenCard = document.createElement('div');
     tokenCard.className = 'fvh-card-panel';
     tokenCard.style.background = isFooty
       ? 'linear-gradient(135deg, rgba(0,240,255,0.08) 0%, rgba(15,23,42,0.95) 100%)'
       : 'linear-gradient(135deg, rgba(255,140,0,0.08) 0%, rgba(15,23,42,0.95) 100%)';
     tokenCard.style.border = isFooty ? '1.5px solid rgba(0,240,255,0.3)' : '1.5px solid rgba(255,140,0,0.3)';
-    tokenCard.style.padding = '16px 18px';
+    tokenCard.style.padding = '14px 16px';
     tokenCard.style.marginBottom = '0';
 
     tokenCard.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
       '  <div style="display:flex;align-items:center;gap:10px;">' +
-      '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 26) + '</span>' +
+      '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 24) + '</span>' +
       '    <div>' +
-      '      <div style="font-size:15px;font-weight:900;color:#fff;">' + tokenSym + '</div>' +
-      '      <div style="font-size:11px;color:var(--text-muted);">' + (isFooty ? 'FOOTY Faction Token' : 'HOOPS Faction Token') + '</div>' +
+      '      <div style="font-size:14px;font-weight:900;color:#fff;">' + tokenSym + '</div>' +
+      '      <div style="font-size:10.5px;color:var(--text-muted);">' + (isFooty ? 'FOOTY Faction Token' : 'HOOPS Faction Token') + '</div>' +
       '    </div>' +
       '  </div>' +
-      '  <span style="font-size:11px;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);border-radius:20px;padding:3px 10px;font-weight:800;">' +
+      '  <span style="font-size:10.5px;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);border-radius:20px;padding:3px 9px;font-weight:800;">' +
       tr('pendingTokenLaunch') +
       '  </span>' +
       '</div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:9px 12px;">' +
       '  <div>' +
       '    <div style="font-size:10.5px;color:#94a3b8;font-weight:700;">' + (isFooty ? '$FOOTY Balance' : '$HOOPS Balance') + '</div>' +
-      '    <div style="font-size:18px;font-weight:900;color:#fff;margin-top:2px;">0 ' + tokenSym + '</div>' +
+      '    <div style="font-size:17px;font-weight:900;color:#fff;margin-top:2px;">0 ' + tokenSym + '</div>' +
       '  </div>' +
-      '  <button class="btn small fvh-btn-withdraw-token" style="font-weight:800;padding:8px 16px;background:rgba(255,255,255,0.08);border:1.5px solid rgba(255,255,255,0.2);color:#fff;cursor:pointer;">' +
+      '  <button class="btn small fvh-btn-withdraw-token" style="font-weight:800;padding:7px 14px;background:rgba(255,255,255,0.08);border:1.5px solid rgba(255,255,255,0.2);color:#fff;cursor:pointer;">' +
       tr('tokenWithdrawBtn') +
       '  </button>' +
-      '</div>' +
-      '<div style="margin-top:10px;border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;">' +
-      '  <button type="button" class="btn block fvh-btn-profile-airdrop-hub" style="background:linear-gradient(135deg, rgba(0,152,234,0.18) 0%, rgba(0,152,234,0.36) 100%);border:1px solid rgba(56,189,248,0.4);color:#38bdf8;font-weight:900;font-size:12px;padding:9px 12px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-      '    <span>' + getUiIconSvg('coin', 15) + '</span> <span>' + tr('airdropHowToEarnTokens') + '</span>' +
-      '  </button>' +
       '</div>';
-
-    var airdropHubBtn = tokenCard.querySelector('.fvh-btn-profile-airdrop-hub');
-    if (airdropHubBtn) {
-      airdropHubBtn.onclick = function () {
-        app.audio.play('click');
-        app.go('airdrop');
-      };
-    }
 
     // Withdraw button modal with EXACT COPY across all 15 languages
     tokenCard.querySelector('.fvh-btn-withdraw-token').onclick = function () {
@@ -9423,8 +9449,8 @@
 
     function getArenaPosterArtSvg(spKey) {
       var imgUrl = (spKey === 'hoops')
-        ? 'assets/ui/mode_hoops_poster.png?v=20.0.0-arcade'
-        : 'assets/ui/mode_footy_poster.png?v=20.0.0-arcade';
+        ? 'assets/ui/mode_hoops_poster.png?v=21.0.0-arcade'
+        : 'assets/ui/mode_footy_poster.png?v=21.0.0-arcade';
       return '<img class="fvh-poster-art-img" src="' + imgUrl + '" alt="' + escapeHtml(spKey) + '" />';
     }
 

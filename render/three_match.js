@@ -14,9 +14,9 @@ import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
 const CHAR_GLB_URLS = {
-  footy: '/assets/characters/footy10.glb?v=20.0.0-arcade',
-  hoops: '/assets/characters/hoops23.glb?v=20.0.0-arcade',
-  keeper: '/assets/characters/keeper1.glb?v=20.0.0-arcade'
+  footy: '/assets/characters/footy10.glb?v=21.0.0-arcade',
+  hoops: '/assets/characters/hoops23.glb?v=21.0.0-arcade',
+  keeper: '/assets/characters/keeper1.glb?v=21.0.0-arcade'
 };
 
 const _gltfLoader = new GLTFLoader();
@@ -224,6 +224,7 @@ class ThreeMatchSession {
     this.ledMeshes = [];
     this.ledBoards = [];         // { mat, repX }
     this.ledSlideTexs = [];      // [CanvasTexture, ...]
+    this.ledCompactTexs = [];
     this.ledSlideIdx = 0;
     this.ledClock = 0;
     this.ledFlashT = 0;
@@ -613,26 +614,48 @@ class ThreeMatchSession {
     }
   }
 
-  _makeLedCanvasTex(slideObj, repX = 1) {
+  _makeLedCanvasTex(slideObj, repX = 1, twoLine = false) {
     const texHelpers = this.opts.texHelpers || {};
     let canvas = null;
-    if (typeof texHelpers.makeLedTexture === 'function') {
+    if (!twoLine && typeof texHelpers.makeLedTexture === 'function') {
       canvas = texHelpers.makeLedTexture([slideObj], 0x050914);
     } else {
       canvas = document.createElement('canvas');
       canvas.width = 1024;
-      canvas.height = 128;
+      canvas.height = twoLine ? 256 : 128;
       const g = canvas.getContext('2d');
-      g.fillStyle = '#070c1a';
-      g.fillRect(0, 0, 1024, 128);
-      g.fillStyle = '#' + ((slideObj.accent || 0x38bdf8).toString(16).padStart(6, '0'));
-      g.fillRect(0, 4, 1024, 6);
-      g.fillRect(0, 118, 1024, 6);
-      g.fillStyle = '#ffffff';
-      g.font = '900 54px system-ui, sans-serif';
+      const W = canvas.width, H = canvas.height;
+      const grad = g.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0c162e');
+      grad.addColorStop(0.5, '#070d1e');
+      grad.addColorStop(1, '#040814');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, W, H);
+
+      const accentHex = '#' + ((slideObj.accent || 0x38bdf8).toString(16).padStart(6, '0'));
+      g.fillStyle = accentHex;
+      g.fillRect(10, 6, W - 20, twoLine ? 10 : 6);
+      g.fillRect(10, H - (twoLine ? 16 : 12), W - 20, twoLine ? 10 : 6);
+
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(slideObj.text || 'FOOTY vs HOOPS', 512, 64);
+      if (twoLine) {
+        g.font = '900 72px system-ui, -apple-system, sans-serif';
+        g.lineWidth = 10;
+        g.strokeStyle = '#020610';
+        g.strokeText('ЗДЕСЬ МОЖЕТ БЫТЬ', W / 2, H * 0.35);
+        g.fillStyle = '#ffffff';
+        g.fillText('ЗДЕСЬ МОЖЕТ БЫТЬ', W / 2, H * 0.35);
+
+        g.font = '900 76px system-ui, -apple-system, sans-serif';
+        g.strokeText('ВАША РЕКЛАМА', W / 2, H * 0.69);
+        g.fillStyle = accentHex;
+        g.fillText('ВАША РЕКЛАМА', W / 2, H * 0.69);
+      } else {
+        g.fillStyle = '#ffffff';
+        g.font = '900 50px system-ui, -apple-system, sans-serif';
+        g.fillText(slideObj.text || 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА', W / 2, H / 2);
+      }
     }
     const tex = makeCanvasTexture(canvas, { repeat: true, anisotropy: 4 });
     tex.repeat.set(Math.max(1, repX), 1);
@@ -652,67 +675,96 @@ class ThreeMatchSession {
           { text: 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА', accent: 0x38bdf8, color: 0xffffff }
         ];
 
-    this.ledSlideTexs = slides.map((s) => this._makeLedCanvasTex(s, 1));
+    this.ledSlideTexs = slides.map((s) => this._makeLedCanvasTex(s, 1, false));
+    this.ledCompactTexs = slides.map((s) => this._makeLedCanvasTex(s, 1, true));
     this.ledScoreTex = null;
     this.ledLastScoreKey = '';
 
-    const cabinetMat = new THREE.MeshStandardMaterial({ color: t.boards ?? 0x070b14, roughness: 0.42, metalness: 0.45 });
-    const mkLedBoard = (len, height, x, y, z, rotY, tiltX, repX = 1) => {
-      const tex = this.ledSlideTexs[0].clone();
+    const cabinetMat = new THREE.MeshStandardMaterial({ color: t.boards ?? 0x070b14, roughness: 0.42, metalness: 0.48 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.5 });
+    const mkLedBoard = (len, height, x, y, z, rotY, tiltX, repX = 1, twoLine = false) => {
+      const bank = twoLine ? this.ledCompactTexs : this.ledSlideTexs;
+      const tex = bank[0].clone();
       tex.needsUpdate = true;
       tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.repeat.set(repX, 1);
+      tex.offset.set(0, 0);
 
       const screenMat = new THREE.MeshStandardMaterial({
         map: tex,
         emissiveMap: tex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.92,
-        roughness: 0.22,
-        metalness: 0.08
+        emissiveIntensity: 1.05,
+        roughness: 0.20,
+        metalness: 0.06
       });
 
       const grp = new THREE.Group();
       grp.position.set(x, y, z);
       grp.rotation.y = rotY;
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.24), cabinetMat);
-      body.castShadow = true;
-      grp.add(body);
+      const tiltPivot = new THREE.Group();
+      tiltPivot.rotation.x = tiltX;
 
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, height - 0.08), screenMat);
-      face.position.set(0, 0, 0.13);
-      face.rotation.x = tiltX;
-      grp.add(face);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(len, height, 0.22), cabinetMat);
+      body.castShadow = true;
+      tiltPivot.add(body);
+
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.12, height - 0.08), screenMat);
+      face.position.set(0, 0, 0.125);
+      tiltPivot.add(face);
+      grp.add(tiltPivot);
+
+      const legCount = Math.max(2, Math.round(len / 4.5));
+      const postBottom = -y;
+      const postTop = -height * 0.45;
+      const postH = Math.max(0.18, postTop - postBottom);
+      const postCenterY = postBottom + postH * 0.5;
+      for (let li = 0; li < legCount; li++) {
+        const lx = legCount === 1 ? 0 : (-len * 0.40 + (li / (legCount - 1)) * (len * 0.80));
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, postH, 0.24), legMat);
+        leg.position.set(lx, postCenterY, -0.02);
+        grp.add(leg);
+      }
 
       this.scene.add(grp);
-      this.ledBoards.push({ mat: screenMat, repX, slideText: (slides[0] && slides[0].text) || 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА' });
+      this.ledBoards.push({ mat: screenMat, repX, twoLine, slideText: (slides[0] && slides[0].text) || 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА' });
     };
 
     if (mode === 'footy') {
-      const { W, L, GW, GD } = dims;
-      const sideX = W + 1.05;
-      const sideLen = 2 * L + 1.2;
-      // Side sidelines angled cleanly inward
-      mkLedBoard(sideLen, 1.15, -sideX, 0.62, 0, Math.PI / 2, -0.14, 4);
-      mkLedBoard(sideLen, 1.15, sideX, 0.62, 0, -Math.PI / 2, -0.14, 4);
-      // North endline left & right flanking the goal + high Stadium Fascia Scoreboard
-      const seg = Math.max(3, (W - GW - 1.2));
-      mkLedBoard(seg, 1.12, -(GW + seg * 0.5 + 0.65), 0.60, -(L + 0.65), 0, -0.12, 1);
-      mkLedBoard(seg, 1.12, (GW + seg * 0.5 + 0.65), 0.60, -(L + 0.65), 0, -0.12, 1);
-      mkLedBoard(15.5, 1.75, 0, 3.35, -(L + GD + 1.85), 0, 0.08, 1);
+      const { W, L, GW } = dims;
+      const sideX = W + 1.15;
+      const sideLen = 2 * L;
+      // Mount Football LED boards right above the 0.72m arcade bounce cushion walls so full screen reads unblocked
+      const fy = 1.22;
+      mkLedBoard(sideLen, 0.96, -sideX, fy, 0, Math.PI / 2, -0.08, 3, false);
+      mkLedBoard(sideLen, 0.96, sideX, fy, 0, -Math.PI / 2, -0.08, 3, false);
+      const innerLen = 2.95;
+      const innerX = GW + 0.24 + innerLen * 0.5;
+      const endZ = -(L + 1.05);
+      mkLedBoard(innerLen, 0.96, -innerX, fy, endZ, 0, -0.10, 1, true);
+      mkLedBoard(innerLen, 0.96, innerX, fy, endZ, 0, -0.10, 1, true);
+      const outerLen = Math.max(2.2, W - (GW + 0.24 + innerLen));
+      const outerX = GW + 0.24 + innerLen + outerLen * 0.5 + 0.18;
+      mkLedBoard(outerLen, 0.96, -outerX, fy, endZ, 0, -0.10, 1, true);
+      mkLedBoard(outerLen, 0.96, outerX, fy, endZ, 0, -0.10, 1, true);
     } else {
       const { W, L, APRON } = dims;
-      const sideX = W + APRON + 0.55;
-      const sideLen = 2 * (L + APRON) + 0.4;
-      mkLedBoard(sideLen, 0.92, -sideX, 0.48, 0, Math.PI / 2, -0.14, 3);
-      mkLedBoard(sideLen, 0.92, sideX, 0.48, 0, -Math.PI / 2, -0.14, 3);
-      // North baseline LED ribbons + elevated arena fascia banner behind the hoop
-      const endSeg = Math.max(3.2, W + APRON - 2.6);
-      mkLedBoard(endSeg, 0.92, -(2.4 + endSeg * 0.5), 0.48, -(L + APRON + 0.45), 0, -0.12, 1);
-      mkLedBoard(endSeg, 0.92, (2.4 + endSeg * 0.5), 0.48, -(L + APRON + 0.45), 0, -0.12, 1);
-      mkLedBoard(13.0, 1.32, 0, 2.35, -(L + APRON + 2.35), 0, 0.08, 1);
+      const sideX = W + APRON + 0.65;
+      const sideLen = 2 * (L + APRON);
+      mkLedBoard(sideLen, 0.86, -sideX, 0.45, 0, Math.PI / 2, -0.10, 3, false);
+      mkLedBoard(sideLen, 0.86, sideX, 0.45, 0, -Math.PI / 2, -0.10, 3, false);
+      // Inner compact 2-line baseline boards squarely inside mobile view + outer wing boards
+      const innerLen = 3.45;
+      const innerX = 1.45 + innerLen * 0.5;
+      const endZ = -(L + APRON + 0.72);
+      mkLedBoard(innerLen, 0.90, -innerX, 0.47, endZ, 0, -0.14, 1, true);
+      mkLedBoard(innerLen, 0.90, innerX, 0.47, endZ, 0, -0.14, 1, true);
+      const outerLen = Math.max(2.4, (W + APRON) - (1.45 + innerLen) + 0.2);
+      const outerX = 1.45 + innerLen + outerLen * 0.5 + 0.16;
+      mkLedBoard(outerLen, 0.90, -outerX, 0.47, endZ, 0, -0.14, 1, true);
+      mkLedBoard(outerLen, 0.90, outerX, 0.47, endZ, 0, -0.14, 1, true);
     }
   }
 
@@ -1182,19 +1234,20 @@ class ThreeMatchSession {
     const nextSlide = Math.floor(this.ledClock / 4.8) % this.ledSlideTexs.length;
     if (nextSlide !== this.ledSlideIdx) {
       this.ledSlideIdx = nextSlide;
-      const srcTex = this.ledSlideTexs[nextSlide];
+      const srcWide = this.ledSlideTexs[nextSlide];
+      const srcCompact = (this.ledCompactTexs && this.ledCompactTexs[nextSlide]) || srcWide;
       for (const b of this.ledBoards) {
-        b.mat.map.image = srcTex.image;
-        b.mat.map.needsUpdate = true;
+        const src = b.twoLine ? srcCompact : srcWide;
+        if (src && b.mat.map) {
+          b.mat.map.image = src.image;
+          b.mat.map.needsUpdate = true;
+        }
       }
     }
 
     const flashGlow = this.ledFlashT > 0 ? (0.45 * Math.abs(Math.sin(this.ledFlashT * 9))) : 0;
-    const pulse = 0.88 + 0.14 * Math.sin(this.ledClock * 2.2) + flashGlow;
+    const pulse = 0.90 + 0.14 * Math.sin(this.ledClock * 2.2) + flashGlow;
     for (const b of this.ledBoards) {
-      if (b.mat.map) {
-        b.mat.map.offset.x = (b.mat.map.offset.x + h * 0.045) % 1;
-      }
       b.mat.emissiveIntensity = pulse;
     }
   }
@@ -1442,7 +1495,11 @@ class ThreeMatchSession {
     for (const st of (this.ledSlideTexs || [])) {
       if (st) st.dispose();
     }
+    for (const ct of (this.ledCompactTexs || [])) {
+      if (ct) ct.dispose();
+    }
     this.ledSlideTexs = [];
+    this.ledCompactTexs = [];
     this.ledBoards = [];
     this.scene.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
