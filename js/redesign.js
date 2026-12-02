@@ -2553,10 +2553,9 @@
 
   function createSharedBottomNav(activeTab, app) {
     var nav = document.createElement('nav');
-    nav.className = 'fvh-bottom-nav';
-
     var curChar = (app && app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
     var isFooty = (curChar === 'footy');
+    nav.className = 'fvh-bottom-nav ' + curChar;
 
     var primaryItems = [
       { id: 'menu', icon: getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 22), label: tr('tabHome') },
@@ -3586,27 +3585,26 @@
       var sL = Math.max(1, Math.min(10, curUp.stamina || 1));
       var kL = Math.max(1, Math.min(10, curUp.keeper || 1));
       var spL = Math.max(1, Math.min(10, curUp.speed || 1));
-      var avgL = (pL + sL + kL + spL) / 4;
-      var ovr = Math.round(70 + ((avgL - 1) / 9) * 29);
+      var totalSkillPts = pL + sL + kL + spL;
 
       // Hero Athlete Training Banner
       var heroBanner = document.createElement('div');
       heroBanner.className = 'fvh-upgrades-hero-banner ' + curChar;
-      var statusTitle = ovr >= 95 ? (lang === 'ru' ? 'ЛЕГЕНДА МИРА' : 'WORLD LEGEND') :
-                        ovr >= 88 ? (lang === 'ru' ? 'МАСТЕР СПОРТА' : 'GRANDMASTER') :
-                        ovr >= 80 ? (lang === 'ru' ? 'ПРОФЕССИОНАЛ' : 'PRO ATHLETE') :
-                        ovr >= 75 ? (lang === 'ru' ? 'ОСНОВНОЙ СОСТАВ' : 'FIRST SQUAD') :
+      var statusTitle = totalSkillPts >= 36 ? (lang === 'ru' ? 'ЛЕГЕНДА МИРА' : 'WORLD LEGEND') :
+                        totalSkillPts >= 28 ? (lang === 'ru' ? 'МАСТЕР СПОРТА' : 'GRANDMASTER') :
+                        totalSkillPts >= 18 ? (lang === 'ru' ? 'ПРОФЕССИОНАЛ' : 'PRO ATHLETE') :
+                        totalSkillPts >= 10 ? (lang === 'ru' ? 'ОСНОВНОЙ СОСТАВ' : 'FIRST SQUAD') :
                         (lang === 'ru' ? 'НОВИЧОК КЛУБА' : 'ROOKIE PROSPECT');
 
       heroBanner.innerHTML =
         '<div style="display:flex;align-items:center;gap:14px;">' +
-        '  <div class="fvh-upgrades-avatar-badge" style="width:52px;height:52px;border-radius:14px;background:' + (isFooty ? 'rgba(0,240,255,0.15)' : 'rgba(249,115,22,0.15)') + ';border:1.5px solid ' + (isFooty ? '#00f0ff' : '#f97316') + ';display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px ' + (isFooty ? 'rgba(0,240,255,0.3)' : 'rgba(249,115,22,0.3)') + ';">' +
+        '  <div class="fvh-upgrades-avatar-badge" style="width:52px;height:52px;border-radius:14px;background:' + (isFooty ? 'rgba(198,255,0,0.14)' : 'rgba(255,85,0,0.16)') + ';border:1.5px solid ' + (isFooty ? '#c6ff00' : '#ff5500') + ';display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px ' + (isFooty ? 'rgba(198,255,0,0.28)' : 'rgba(255,85,0,0.3)') + ';">' +
         '    ' + getUiIconSvg(isFooty ? 'nav_home_footy' : 'nav_home_hoops', 32) + '' +
         '  </div>' +
         '  <div style="flex:1;min-width:0;">' +
         '    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-        '      <span style="font-size:11px;font-weight:900;letter-spacing:1px;color:' + (isFooty ? '#00f0ff' : '#f97316') + ';text-transform:uppercase;">' + (isFooty ? '⚡ FOOTY TRAINING' : '⚡ HOOPS TRAINING') + '</span>' +
-        '      <span class="fvh-ovr-chip">' + 'OVR ' + ovr + '</span>' +
+        '      <span style="font-size:11px;font-weight:900;letter-spacing:1px;color:' + (isFooty ? '#c6ff00' : '#ff5500') + ';text-transform:uppercase;">' + (isFooty ? '⚡ FOOTY TRAINING' : '⚡ HOOPS TRAINING') + '</span>' +
+        '      <span class="fvh-skill-sum-chip">' + totalSkillPts + ' / 40</span>' +
         '    </div>' +
         '    <div style="font-size:18px;font-weight:900;color:#fff;margin:2px 0;">' + statusTitle + '</div>' +
         '    <div style="font-size:11.5px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
@@ -3906,10 +3904,9 @@
     var itemsCol = document.createElement('div');
     itemsCol.className = 'list';
 
-    // Slot Category Tabs: Kits, Balls (both sports!), Stars Kits & Mystery Packs
+    // Slot Category Tabs: Kits, Stars Kits & Mystery Packs (No Balls)
     var isFooty = (curChar === 'footy');
-    if (curSlot === 'balls_footy' || curSlot === 'balls_hoops') curSlot = 'balls';
-    var validSlots = ['skins', 'balls', 'stars', 'packs'];
+    var validSlots = ['skins', 'stars', 'packs'];
     if (validSlots.indexOf(curSlot) === -1) curSlot = 'skins';
     var slotSeg = document.createElement('div');
     slotSeg.className = 'seg fvh-wardrobe-seg';
@@ -3919,7 +3916,6 @@
       slotSeg.innerHTML = '';
       var slots = [
         { id: 'skins', icon: 'cat_skins', label: (isFooty ? (lang === 'ru' ? 'Формы' : 'Kits') : (lang === 'ru' ? 'Майки' : 'Tanks')) },
-        { id: 'balls', icon: (isFooty ? 'nav_home_footy' : 'nav_home_hoops'), label: (lang === 'ru' ? 'Мячи' : 'Balls') },
         { id: 'stars', icon: 'star', label: (lang === 'ru' ? 'За Звёзды' : 'For Stars') },
         { id: 'packs', icon: 'cat_packs', label: (lang === 'ru' ? 'Паки' : 'Packs') }
       ];
@@ -4023,12 +4019,11 @@
 
         var matching = baseCatalog.filter(function (it) {
           var isBallItem = (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_'));
+          if (isBallItem) return false;
           if (curSlot === 'skins') {
-            if (isBallItem || it.category !== 'skins' || it.currency === 'star') return false;
+            if (it.category !== 'skins' || it.currency === 'star') return false;
             if (isFooty && it.mode !== 'footy') return false;
             if (!isFooty && it.mode !== 'hoops') return false;
-          } else if (curSlot === 'balls') {
-            if (!isBallItem) return false;
           } else if (curSlot === 'stars') {
             if (it.category !== 'stars' && it.currency !== 'star') return false;
             if (isFooty && it.mode !== 'footy') return false;
@@ -4039,7 +4034,7 @@
           if (curRarity !== 'all' && it.rarity !== curRarity) return false;
 
           var isOwned = isItemOwnedInList(owned, it.id) || Boolean(it.isDefault) ||
-            (it.id === 'footy_classic' || it.id === 'hoops_classic' || it.id === 'ball_classic' || it.id === 'ball_footy_classic' || it.id === 'ball_hoops_classic' || it.id === 'ball_hoops_street');
+            (it.id === 'footy_classic' || it.id === 'hoops_classic');
           return isOwned;
         });
 
@@ -4067,7 +4062,6 @@
 
         if (matching.length === 0) {
           selectBtn.style.display = 'none';
-          if (curSlot === 'balls') updateWardrobeAvatar(curChar, curCharSkin);
           var emptyBox = document.createElement('div');
           emptyBox.className = 'fvh-empty-state fvh-empty-locker';
           emptyBox.innerHTML =
@@ -4087,31 +4081,19 @@
         }
 
         // Single authoritative equipped ID for the currently displayed tab & athlete
-        var slotCategoryForMatch = (curSlot === 'balls') ? 'balls' : 'skins';
-        var expectedEqCanonId = resolveEquippedItemId(eq, slotCategoryForMatch, curChar);
-        var expectedFootyBallEq = resolveEquippedItemId(eq, 'balls', 'footy');
-        var expectedHoopsBallEq = resolveEquippedItemId(eq, 'balls', 'hoops');
+        var expectedEqCanonId = resolveEquippedItemId(eq, 'skins', curChar);
 
         // Auto-select currently equipped item or first item if none selected
         if (!selectedItem || matching.every(function (m) { return canonItemId(m.id) !== canonItemId(selectedItem.id); })) {
           selectedItem = matching.find(function (it) {
-            return canonItemId(it.id) === (curSlot === 'balls' ? (it.mode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId);
+            return canonItemId(it.id) === expectedEqCanonId;
           }) || matching[0] || null;
         }
 
         // Update left preview box & action button based on selected item
         previewNavRow.innerHTML = '';
         if (selectedItem) {
-          var isBallSel = (selectedItem.category === 'balls' || selectedItem.category === 'balls_footy' || selectedItem.category === 'balls_hoops' || String(selectedItem.id).startsWith('ball_'));
-          var selBallMode = (selectedItem.mode === 'hoops' || String(selectedItem.id).includes('hoops')) ? 'hoops' : 'footy';
-          if (!isBallSel) {
-            updateWardrobeAvatar(curChar, selectedItem.id);
-          } else {
-            if (window.CharactersGLB && typeof window.CharactersGLB.unmountWardrobePreview === 'function') {
-              window.CharactersGLB.unmountWardrobePreview();
-            }
-            avatarBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;width:100%;padding:10px;box-sizing:border-box;">' + renderItemArtwork(selectedItem, 'large') + '</div>';
-          }
+          updateWardrobeAvatar(curChar, selectedItem.id);
           if (matching.length > 1) {
             var curIdx = matching.findIndex(function (m) { return canonItemId(m.id) === canonItemId(selectedItem.id); });
             if (curIdx < 0) curIdx = 0;
@@ -4142,9 +4124,8 @@
             previewNavRow.appendChild(counterSpan);
             previewNavRow.appendChild(nextBtn);
           }
-          var selSlotKey = isBallSel ? ('ball.' + selBallMode) : ('skin.' + curChar);
-          var selEqTarget = isBallSel ? (selBallMode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId;
-          var isSelEquipped = canonItemId(selectedItem.id) === selEqTarget;
+          var selSlotKey = 'skin.' + curChar;
+          var isSelEquipped = canonItemId(selectedItem.id) === expectedEqCanonId;
           var selLocalizedName = trItem(selectedItem.name);
 
           selectBtn.style.display = 'block';
@@ -4156,7 +4137,7 @@
           } else {
             selectBtn.className = 'btn primary block';
             selectBtn.disabled = false;
-            selectBtn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg(isBallSel ? (selBallMode === 'hoops' ? 'nav_home_hoops' : 'nav_home_footy') : 'jersey', 16) + ' <span>' + tr('equipAction') + ': ' + selLocalizedName + '</span></span>';
+            selectBtn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + getUiIconSvg('jersey', 16) + ' <span>' + tr('equipAction') + ': ' + selLocalizedName + '</span></span>';
             selectBtn.onclick = function () {
               app.audio.play('click');
               doEquip(selectedItem, selSlotKey, selLocalizedName);
@@ -4169,21 +4150,14 @@
         function doEquip(itemToEquip, targetSlotKey, localizedName) {
           var pid = getAppPlayerId(app);
           var cId = canonItemId(itemToEquip.id);
-          var isBallItem = (itemToEquip.category === 'balls' || itemToEquip.category === 'balls_footy' || itemToEquip.category === 'balls_hoops' || String(cId).startsWith('ball_'));
-          var ballMode = (itemToEquip.mode === 'hoops' || String(cId).includes('hoops')) ? 'hoops' : 'footy';
-          var canonicalSlot = isBallItem ? ('ball.' + ballMode) : ('skin.' + curChar);
+          var canonicalSlot = 'skin.' + curChar;
 
           // Optimistic atomic update so only ONE item per mode is ever marked equipped
           app.store.update(function (d) {
             if (!d.equipped) d.equipped = {};
             d.equipped[canonicalSlot] = cId;
-            if (isBallItem) {
-              d.equipped['ball.' + ballMode] = cId;
-              if (ballMode === curChar) d.equipped.ball = cId;
-            } else {
-              d.equipped['skin.' + curChar] = cId;
-              d.equipped.skin = cId;
-            }
+            d.equipped['skin.' + curChar] = cId;
+            d.equipped.skin = cId;
           });
           if (app.store && typeof app.store.flush === 'function') app.store.flush();
           app.audio.play('equip');
@@ -4201,20 +4175,16 @@
               app.store.update(function (d) {
                 d.equipped = Object.assign({}, d.equipped || {}, res.equipped);
                 d.equipped[canonicalSlot] = cId;
-                if (!isBallItem) d.equipped.skin = cId;
-                else if (ballMode === curChar) d.equipped.ball = cId;
+                d.equipped.skin = cId;
               });
             }
           });
         }
 
         matching.forEach(function (item) {
-          var isBallCard = (item.category === 'balls' || item.category === 'balls_footy' || item.category === 'balls_hoops' || String(item.id).startsWith('ball_'));
-          var cardBallMode = (item.mode === 'hoops' || String(item.id).includes('hoops')) ? 'hoops' : 'footy';
-          var activeSlotKey = isBallCard ? ('ball.' + cardBallMode) : ('skin.' + curChar);
-          var compareEqId = isBallCard ? (cardBallMode === 'hoops' ? expectedHoopsBallEq : expectedFootyBallEq) : expectedEqCanonId;
+          var activeSlotKey = 'skin.' + curChar;
           // Strict single-ID comparison prevents dual "Надето" badges permanently
-          var isEquipped = (canonItemId(item.id) === compareEqId);
+          var isEquipped = (canonItemId(item.id) === expectedEqCanonId);
           var isSelected = (selectedItem && canonItemId(selectedItem.id) === canonItemId(item.id));
           var isUnseen = unseenItems.some(function (u) { return canonItemId(u) === canonItemId(item.id); });
 
@@ -4304,8 +4274,8 @@
           '<div class="fvh-pack-excl-grid">' +
           '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">🛡️</span><b>' + (lang === 'ru' ? 'Титан Мифический' : 'Mythic Titan') + '</b><small>' + (lang === 'ru' ? 'Форма FOOTY' : 'FOOTY Kit') + '</small></div>' +
           '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">🐯</span><b>' + (lang === 'ru' ? 'Гипер-Зверь' : 'Hyper Beast') + '</b><small>' + (lang === 'ru' ? 'Джерси HOOPS' : 'HOOPS Jersey') + '</small></div>' +
-          '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">🌟</span><b>' + (lang === 'ru' ? 'Сверхновая' : 'Supernova Burst') + '</b><small>' + (lang === 'ru' ? 'Мяч Футбол' : 'Soccer Ball') + '</small></div>' +
-          '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">🌌</span><b>' + (lang === 'ru' ? 'Квантовый Вихрь' : 'Quantum Vortex') + '</b><small>' + (lang === 'ru' ? 'Мяч Баскетбол' : 'Hoops Ball') + '</small></div>' +
+          '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">⚡</span><b>' + (lang === 'ru' ? 'Солнечный Вольт' : 'Solar Volt') + '</b><small>' + (lang === 'ru' ? 'Форма FOOTY' : 'FOOTY Kit') + '</small></div>' +
+          '  <div class="fvh-pack-excl-item"><span class="fvh-pack-excl-ico">🌌</span><b>' + (lang === 'ru' ? 'Космос Апекс' : 'Cosmos Apex') + '</b><small>' + (lang === 'ru' ? 'Джерси HOOPS' : 'HOOPS Jersey') + '</small></div>' +
           '</div>';
         itemsGrid.appendChild(showcase);
 
@@ -4325,11 +4295,11 @@
             name: lang === 'ru' ? 'Набор Нападающего' : 'Footy Striker Pack',
             sport: 'footy',
             icon: '⚽🎁',
-            color: '#00f0ff',
+            color: '#c6ff00',
             cost: 250,
             currency: 'coins',
             hasTokens: totalFooty,
-            desc: lang === 'ru' ? 'Футбольные формы, мячи, 100-250 монет + 4% шанс на эксклюзивного Титана!' : 'Football kits, match balls, 100-250 coins + 4% Mythic Titan drop chance!'
+            desc: lang === 'ru' ? 'Футбольные формы, 100-250 монет + 4% шанс на эксклюзивного Титана!' : 'Football kits, 100-250 coins + 4% Mythic Titan drop chance!'
           }
         ] : [
           {
@@ -4337,11 +4307,11 @@
             name: lang === 'ru' ? 'Набор Всех Звёзд' : 'Hoops All-Star Pack',
             sport: 'hoops',
             icon: '🏀🎁',
-            color: '#f97316',
+            color: '#ff5500',
             cost: 250,
             currency: 'coins',
             hasTokens: totalHoops,
-            desc: lang === 'ru' ? 'Баскетбольные джерси, мячи, 100-250 монет + 4% шанс на эксклюзивного Гипер-Зверя!' : 'Basketball jerseys, street balls, 100-250 coins + 4% Hyper Beast drop chance!'
+            desc: lang === 'ru' ? 'Баскетбольные джерси, 100-250 монет + 4% шанс на эксклюзивного Гипер-Зверя!' : 'Basketball jerseys, 100-250 coins + 4% Hyper Beast drop chance!'
           }
         ];
 
@@ -4358,7 +4328,7 @@
             cost: 500,
             currency: 'coins',
             hasTokens: totalClash,
-            desc: lang === 'ru' ? 'Космические эксклюзивные мячи (Сверхновая & Квантовый Вихрь) + 250-500 монет!' : 'Cosmic mythic balls (Supernova & Quantum Vortex) + 250-500 coins!'
+            desc: lang === 'ru' ? 'Повышенный шанс на Легендарные и Эпические формы + 250-500 монет!' : 'Boosted Legendary & Epic kit drop chance + 250-500 coins!'
           },
           // 3 Telegram Stars Packs
           {
@@ -4604,20 +4574,14 @@
             modal.querySelector('.fvh-pack-equip-now-btn').onclick = function () {
               app.audio.play('equip');
               var curChar = (app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
-              var itemSport = (it.mode === 'hoops' || it.category === 'balls_hoops' || String(it.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
-              var isSkinItem = (it.category === 'skins' || it.category === 'stars');
-              var sKey = isSkinItem ? ('skin.' + (it.mode || curChar)) : ('ball.' + itemSport);
+              var targetSport = (it.mode === 'hoops' || String(it.id).indexOf('hoops') !== -1) ? 'hoops' : ((it.mode === 'footy' || String(it.id).indexOf('footy') !== -1) ? 'footy' : curChar);
+              var sKey = 'skin.' + targetSport;
               safeEconomyApi('/api/economy/equip', { playerId: pid, slot: sKey, itemId: it.id }).then(function () {
                 app.store.update(function (d) {
                   if (!d.equipped) d.equipped = {};
                   d.equipped[sKey] = it.id;
-                  if (isSkinItem) {
-                    d.equipped.skin = it.id;
-                    d.equipped['skin.' + (it.mode || curChar)] = it.id;
-                  } else {
-                    d.equipped.ball = it.id;
-                    d.equipped['ball.' + itemSport] = it.id;
-                  }
+                  d.equipped.skin = it.id;
+                  d.equipped['skin.' + targetSport] = it.id;
                 });
                 updateLiveTopbarElements(app);
                 showToast(tr('equippedState') + ': ' + localizedItemName);
@@ -5425,39 +5389,41 @@
       var lang = getActiveLang();
       var isRu = (lang === 'ru');
       var qMod = (typeof window !== 'undefined' && window.__fvhQuests) ? window.__fvhQuests : null;
-      var now = new Date();
       var saveData = (app && app.store && app.store.data) || {};
       if (!saveData.quests) {
         saveData.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
       }
-      if (qMod && typeof qMod.rollPeriods === 'function') {
-        qMod.rollPeriods(saveData, now);
-      }
-      var localDayFallback = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-      var dailyKey = saveData.quests.dailyKey || ((qMod && typeof qMod.dayKey === 'function') ? qMod.dayKey(now) : localDayFallback);
-      var weeklyKey = saveData.quests.weeklyKey || ((qMod && typeof qMod.weekKey === 'function') ? qMod.weekKey(now) : 'week');
-      var dailyQuests = (qMod && typeof qMod.activeDaily === 'function')
-        ? qMod.activeDaily(now)
+
+      var oneTimeQuests = (qMod && Array.isArray(qMod.ONE_TIME_QUESTS) && qMod.ONE_TIME_QUESTS.length)
+        ? qMod.ONE_TIME_QUESTS
         : [
-            { id: 'd_matches3', metric: 'matches', target: 3, coins: 60, xp: 20, title: 'q.matches' },
-            { id: 'd_win1', metric: 'wins', target: 1, coins: 50, xp: 20, title: 'q.wins' },
-            { id: 'd_goals3', metric: 'goals', target: 3, coins: 70, xp: 25, title: 'q.goals' }
-          ];
-      var weeklyQuests = (qMod && typeof qMod.activeWeekly === 'function')
-        ? qMod.activeWeekly(now)
-        : [
-            { id: 'w_matches12', metric: 'matches', target: 12, coins: 300, xp: 120, pack: 'clash', title: 'q.matches' },
-            { id: 'w_wins6', metric: 'wins', target: 6, coins: 350, xp: 140, pack: 'clash', title: 'q.wins' },
-            { id: 'w_hard1', metric: 'winHard', target: 1, coins: 400, xp: 150, pack: 'clash', title: 'q.winHard' }
+            { id: 'q1_first_match', metric: 'matches', target: 1, coins: 80, xp: 30, title: 'q.matches' },
+            { id: 'q1_first_win', metric: 'wins', target: 1, coins: 120, xp: 50, title: 'q.wins' },
+            { id: 'q1_footy_5', metric: 'footyMatches', target: 5, coins: 180, xp: 75, pack: 'footy', title: 'q.footyMatches' },
+            { id: 'q1_hoops_5', metric: 'hoopsMatches', target: 5, coins: 180, xp: 75, pack: 'hoops', title: 'q.hoopsMatches' },
+            { id: 'q1_goals_5', metric: 'goals', target: 5, coins: 150, xp: 60, title: 'q.goals' },
+            { id: 'q1_points_25', metric: 'points', target: 25, coins: 150, xp: 60, title: 'q.points' },
+            { id: 'q1_tackles_10', metric: 'tackles', target: 10, coins: 200, xp: 80, pack: 'footy', title: 'q.tackles' },
+            { id: 'q1_threes_5', metric: 'threes', target: 5, coins: 220, xp: 85, pack: 'hoops', title: 'q.threes' },
+            { id: 'q1_dunks_5', metric: 'dunks', target: 5, coins: 260, xp: 100, pack: 'hoops', title: 'q.dunks' },
+            { id: 'q1_matches_15', metric: 'matches', target: 15, coins: 350, xp: 140, pack: 'clash', title: 'q.matches' },
+            { id: 'q1_wins_10', metric: 'wins', target: 10, coins: 500, xp: 200, pack: 'clash', title: 'q.wins' },
+            { id: 'q1_win_hard', metric: 'winHard', target: 1, coins: 400, xp: 160, pack: 'clash', title: 'q.winHard' }
           ];
 
-      function formatCountdown(ms) {
-        var totalMin = Math.max(1, Math.floor((ms || 0) / 60000));
-        var d = Math.floor(totalMin / 1440);
-        var h = Math.floor((totalMin % 1440) / 60);
-        var m = totalMin % 60;
-        if (d > 0) return isRu ? (d + 'д ' + h + 'ч') : (d + 'd ' + h + 'h');
-        return isRu ? (h + 'ч ' + m + 'м') : (h + 'h ' + m + 'm');
+      function statValueForMetric(metric) {
+        var st = saveData.stats || {};
+        if (metric === 'matches') return Number(st.played || 0);
+        if (metric === 'wins') return Number(st.wins || 0);
+        if (metric === 'goals') return Number(st.goals || 0);
+        if (metric === 'points') return Number(st.baskets || 0);
+        if (metric === 'tackles') return Number(st.tackles || 0);
+        if (metric === 'threes') return Number(st.threes || 0);
+        if (metric === 'dunks') return Number(st.dunks || 0);
+        if (metric === 'footyMatches') return Number((st.playedByMode && st.playedByMode.footy) || 0);
+        if (metric === 'hoopsMatches') return Number((st.playedByMode && st.playedByMode.hoops) || 0);
+        if (metric === 'winHard') return Number((st.winsByDiff && st.winsByDiff.hard) || 0);
+        return 0;
       }
 
       function formatQuestTitle(q) {
@@ -5495,122 +5461,126 @@
         return '⚡';
       }
 
-      function renderQuestSection(titleText, timerText, questsList, periodKey) {
-        var sec = document.createElement('div');
-        sec.className = 'fvh-gp-quest-section';
-        sec.innerHTML =
-          '<div class="fvh-gp-section-head">' +
-          '  <span class="fvh-gp-section-title">' + titleText + '</span>' +
-          '  <span class="fvh-gp-section-timer">⏳ ' + timerText + '</span>' +
+      var claimedArr = getClaimedList();
+      var enriched = oneTimeQuests.map(function (q, idx) {
+        var rawProg = Math.max(
+          Number((saveData.quests && saveData.quests.progress && saveData.quests.progress[q.id]) || 0),
+          statValueForMetric(q.metric)
+        );
+        var cur = Math.min(q.target || 1, rawProg);
+        var isClaimed = Boolean((saveData.quests && saveData.quests.claimed && saveData.quests.claimed[q.id]) || claimedArr.indexOf(q.id) !== -1);
+        var isReady = !isClaimed && cur >= (q.target || 1);
+        return { q: q, idx: idx, cur: cur, isClaimed: isClaimed, isReady: isReady };
+      });
+
+      enriched.sort(function (a, b) {
+        var sA = a.isReady ? 0 : (!a.isClaimed ? 1 : 2);
+        var sB = b.isReady ? 0 : (!b.isClaimed ? 1 : 2);
+        if (sA !== sB) return sA - sB;
+        return a.idx - b.idx;
+      });
+
+      var doneCount = enriched.filter(function (x) { return x.isClaimed; }).length;
+      var readyCount = enriched.filter(function (x) { return x.isReady; }).length;
+
+      var sec = document.createElement('div');
+      sec.className = 'fvh-gp-quest-section';
+      sec.innerHTML =
+        '<div class="fvh-gp-section-head">' +
+        '  <span class="fvh-gp-section-title">🏆 ' + (isRu ? 'Одноразовые задания карьеры' : 'One-Time Career Quests') + '</span>' +
+        '  <span class="fvh-gp-section-timer">' + (readyCount > 0 ? ('🎁 ' + (isRu ? ('Готово: ' + readyCount) : ('Ready: ' + readyCount))) : ('✓ ' + doneCount + ' / ' + enriched.length)) + '</span>' +
+        '</div>';
+
+      enriched.forEach(function (entry) {
+        var q = entry.q;
+        var cur = entry.cur;
+        var isClaimed = entry.isClaimed;
+        var isReady = entry.isReady;
+        var pct = Math.min(100, Math.round((cur / Math.max(1, q.target || 1)) * 100));
+
+        var card = document.createElement('div');
+        card.className = 'fvh-gp-quest-card' + (isClaimed ? ' is-claimed' : (isReady ? ' is-ready' : ''));
+        card.innerHTML =
+          '<div class="fvh-gp-q-top">' +
+          '  <div class="fvh-gp-q-icon">' + getQuestSportIcon(q) + '</div>' +
+          '  <div class="fvh-gp-q-main">' +
+          '    <div class="fvh-gp-q-title">' + escapeHtml(formatQuestTitle(q)) + '</div>' +
+          '    <div class="fvh-gp-q-rewards">' +
+          '      <span class="fvh-gp-rew coins">' + getFvhCoinSvg('inline') + ' +' + q.coins + '</span>' +
+          '      <span class="fvh-gp-rew xp">⭐ +' + q.xp + ' XP</span>' +
+          (q.pack ? '<span class="fvh-gp-rew pack">🎁 +1 Pack</span>' : '') +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="fvh-gp-q-cta"></div>' +
+          '</div>' +
+          '<div class="fvh-gp-q-progress-row">' +
+          '  <div class="fvh-gp-q-bar"><div class="fvh-gp-q-fill' + (isReady || isClaimed ? ' full' : '') + '" style="width:' + pct + '%;"></div></div>' +
+          '  <span class="fvh-gp-q-count">' + cur + ' / ' + (q.target || 1) + '</span>' +
           '</div>';
 
-        var claimedArr = getClaimedList();
-        questsList.forEach(function (q) {
-          var qPeriodId = q.id + '@' + periodKey;
-          var cur = Math.min(q.target || 1, Number((saveData.quests && saveData.quests.progress && saveData.quests.progress[q.id]) || 0));
-          var isClaimed = Boolean((saveData.quests && saveData.quests.claimed && saveData.quests.claimed[q.id]) || claimedArr.indexOf(qPeriodId) !== -1);
-          var isReady = !isClaimed && cur >= (q.target || 1);
-          var pct = Math.min(100, Math.round((cur / Math.max(1, q.target || 1)) * 100));
-
-          var card = document.createElement('div');
-          card.className = 'fvh-gp-quest-card' + (isClaimed ? ' is-claimed' : (isReady ? ' is-ready' : ''));
-          card.innerHTML =
-            '<div class="fvh-gp-q-top">' +
-            '  <div class="fvh-gp-q-icon">' + getQuestSportIcon(q) + '</div>' +
-            '  <div class="fvh-gp-q-main">' +
-            '    <div class="fvh-gp-q-title">' + escapeHtml(formatQuestTitle(q)) + '</div>' +
-            '    <div class="fvh-gp-q-rewards">' +
-            '      <span class="fvh-gp-rew coins">' + getFvhCoinSvg('inline') + ' +' + q.coins + '</span>' +
-            '      <span class="fvh-gp-rew xp">⭐ +' + q.xp + ' XP</span>' +
-            (q.pack ? '<span class="fvh-gp-rew pack">🎁 +1 Pack</span>' : '') +
-            '    </div>' +
-            '  </div>' +
-            '  <div class="fvh-gp-q-cta"></div>' +
-            '</div>' +
-            '<div class="fvh-gp-q-progress-row">' +
-            '  <div class="fvh-gp-q-bar"><div class="fvh-gp-q-fill' + (isReady || isClaimed ? ' full' : '') + '" style="width:' + pct + '%;"></div></div>' +
-            '  <span class="fvh-gp-q-count">' + cur + ' / ' + (q.target || 1) + '</span>' +
-            '</div>';
-
-          var ctaWrap = card.querySelector('.fvh-gp-q-cta');
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          if (isClaimed) {
-            btn.className = 'btn small fvh-gp-claim-btn done';
+        var ctaWrap = card.querySelector('.fvh-gp-q-cta');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        if (isClaimed) {
+          btn.className = 'btn small fvh-gp-claim-btn done';
+          btn.disabled = true;
+          btn.textContent = isRu ? '✓ Выполнено' : '✓ Claimed';
+        } else if (isReady) {
+          btn.className = 'btn small primary fvh-gp-claim-btn ready';
+          btn.textContent = isRu ? '🎁 Забрать' : '🎁 Claim';
+          btn.onclick = function () {
             btn.disabled = true;
-            btn.textContent = isRu ? '✓ Получено' : '✓ Claimed';
-          } else if (isReady) {
-            btn.className = 'btn small primary fvh-gp-claim-btn ready';
-            btn.textContent = isRu ? '🎁 Забрать' : '🎁 Claim';
-            btn.onclick = function () {
-              btn.disabled = true;
-              btn.textContent = '...';
-              var pid = getPlayerId();
-              safeEconomyApi('/api/economy/reward', {
-                playerId: pid,
-                rewardType: 'quest',
-                questId: qPeriodId
-              }).then(function (res) {
-                app.store.update(function (d) {
-                  if (!d.quests) d.quests = { dailyKey: dailyKey, weeklyKey: weeklyKey, progress: {}, claimed: {}, verification: {} };
-                  if (!d.quests.claimed) d.quests.claimed = {};
-                  d.quests.claimed[q.id] = true;
-                  if (!Array.isArray(d.claimedQuests)) d.claimedQuests = [];
-                  if (d.claimedQuests.indexOf(qPeriodId) === -1) d.claimedQuests.push(qPeriodId);
-                  if (!res || !res.ok) {
-                    d.coins = (d.coins || 0) + (q.coins || 0);
-                    d.xp = (d.xp || 0) + (q.xp || 0);
-                    if (q.pack) {
-                      if (!d.packs) d.packs = { free: { footy: 0, hoops: 0, clash: 0 } };
-                      if (!d.packs.free) d.packs.free = { footy: 0, hoops: 0, clash: 0 };
-                      d.packs.free[q.pack] = (d.packs.free[q.pack] || 0) + 1;
-                    }
-                    var li = getLevelInfo(d.xp);
-                    d.level = Math.max(Number(d.level || 1), li.level);
-                    if (!d.profile) d.profile = {};
-                    d.profile.level = d.level;
+            btn.textContent = '...';
+            var pid = getPlayerId();
+            safeEconomyApi('/api/economy/reward', {
+              playerId: pid,
+              rewardType: 'quest',
+              questId: q.id
+            }).then(function (res) {
+              app.store.update(function (d) {
+                if (!d.quests) d.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+                if (!d.quests.claimed) d.quests.claimed = {};
+                d.quests.claimed[q.id] = true;
+                if (!Array.isArray(d.claimedQuests)) d.claimedQuests = [];
+                if (d.claimedQuests.indexOf(q.id) === -1) d.claimedQuests.push(q.id);
+                if (!res || !res.ok) {
+                  d.coins = (d.coins || 0) + (q.coins || 0);
+                  d.xp = (d.xp || 0) + (q.xp || 0);
+                  if (q.pack) {
+                    if (!d.packs) d.packs = { free: { footy: 0, hoops: 0, clash: 0 } };
+                    if (!d.packs.free) d.packs.free = { footy: 0, hoops: 0, clash: 0 };
+                    d.packs.free[q.pack] = (d.packs.free[q.pack] || 0) + 1;
                   }
-                });
-                if (res && res.ok) {
-                  applyServerProgressionSync(app, res);
-                } else {
-                  updateLiveTopbarElements(app);
+                  var li = getLevelInfo(d.xp);
+                  d.level = Math.max(Number(d.level || 1), li.level);
+                  if (!d.profile) d.profile = {};
+                  d.profile.level = d.level;
                 }
-                if (app.audio) app.audio.play('claim');
-                var packBonusNote = q.pack ? (isRu ? ' + 🎁 1 Набор!' : ' + 🎁 1 Pack!') : '';
-                showToast(isRu ? ('🎁 Получено +' + q.coins + ' FvH и +' + q.xp + ' XP' + packBonusNote) : ('🎁 Claimed +' + q.coins + ' FvH & +' + q.xp + ' XP' + packBonusNote));
-                renderGameplayTab();
               });
-            };
-          } else {
-            btn.className = 'btn small fvh-gp-go-btn';
-            btn.textContent = isRu ? 'В матч →' : 'Play →';
-            btn.onclick = function () {
-              app.audio.play('click');
-              app.go('mode');
-            };
-          }
-          ctaWrap.appendChild(btn);
-          sec.appendChild(card);
-        });
-        return sec;
-      }
+              if (res && res.ok) {
+                applyServerProgressionSync(app, res);
+              } else {
+                updateLiveTopbarElements(app);
+              }
+              if (app.audio) app.audio.play('claim');
+              var packBonusNote = q.pack ? (isRu ? ' + 🎁 1 Набор!' : ' + 🎁 1 Pack!') : '';
+              showToast(isRu ? ('🎁 Получено +' + q.coins + ' FvH и +' + q.xp + ' XP' + packBonusNote) : ('🎁 Claimed +' + q.coins + ' FvH & +' + q.xp + ' XP' + packBonusNote));
+              renderGameplayTab();
+            });
+          };
+        } else {
+          btn.className = 'btn small fvh-gp-go-btn';
+          btn.textContent = isRu ? 'В матч →' : 'Play →';
+          btn.onclick = function () {
+            app.audio.play('click');
+            app.go('mode');
+          };
+        }
+        ctaWrap.appendChild(btn);
+        sec.appendChild(card);
+      });
 
-      var msDay = (qMod && typeof qMod.msUntilNextDay === 'function') ? qMod.msUntilNextDay(now) : 3600000;
-      var msWeek = (qMod && typeof qMod.msUntilNextWeek === 'function') ? qMod.msUntilNextWeek(now) : 86400000;
-
-      contentArea.appendChild(renderQuestSection(
-        isRu ? '⚡ Ежедневные задания' : '⚡ Daily Missions',
-        formatCountdown(msDay),
-        dailyQuests,
-        dailyKey
-      ));
-      contentArea.appendChild(renderQuestSection(
-        isRu ? '🏆 Еженедельные испытания' : '🏆 Weekly Challenges',
-        formatCountdown(msWeek),
-        weeklyQuests,
-        weeklyKey
-      ));
+      contentArea.appendChild(sec);
     }
 
     function renderQuestsPage() {
@@ -5875,12 +5845,10 @@
     var curChar = (app.store && app.store.data && (app.store.data.selectedTeam || app.store.data.selectedCharacter)) || 'footy';
     var shopSport = curChar; // Active sport filter in the shop: 'footy' or 'hoops'
     var curCategory = initialCategory || 'skins';
-    if (curCategory === 'all' || curCategory === 'stadiums') {
+    if (curCategory === 'all' || curCategory === 'stadiums' || curCategory === 'balls' || curCategory === 'balls_footy' || curCategory === 'balls_hoops') {
       curCategory = 'skins';
     } else if (curCategory === 'packs') {
       curCategory = 'bundles';
-    } else if (curCategory === 'balls_footy' || curCategory === 'balls_hoops') {
-      curCategory = 'balls';
     }
     var isPurchasing = false; // Debounce flag to prevent duplicate purchases
 
@@ -5925,7 +5893,7 @@
     // Faction Sport strictly locked to player chosen team
     var shopSport = curChar;
 
-    // 1. Category Selector Tabs (Skins, Balls for chosen sport, Bundles, FvH Coins)
+    // 1. Category Selector Tabs (Skins, Stars, Bundles, FvH Coins - No Balls)
     var catSeg = document.createElement('div');
     catSeg.className = 'seg fvh-shop-categories';
     catSeg.style.marginBottom = '16px';
@@ -5935,7 +5903,6 @@
       var isRuShop = (getActiveLang() === 'ru');
       var categories = [
         { id: 'skins', icon: 'cat_skins', label: (shopSport === 'footy' ? (isRuShop ? 'Формы' : 'Jerseys') : (isRuShop ? 'Майки' : 'Tanks')) },
-        { id: 'balls', icon: (shopSport === 'footy' ? 'nav_home_footy' : 'nav_home_hoops'), label: (isRuShop ? 'Мячи' : 'Balls') },
         { id: 'stars', icon: 'star', label: (isRuShop ? 'За Звёзды' : 'For Stars') },
         { id: 'bundles', icon: 'cat_packs', label: tr('catBundles') },
         { id: 'coins', icon: 'coin', label: tr('catCoins') }
@@ -5952,7 +5919,7 @@
           catSeg.querySelectorAll('button').forEach(function (b) { b.className = ''; });
           btn.className = 'on';
           if (shopFilterCtrl) {
-            shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'balls' || curCategory === 'stars');
+            shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'stars');
           }
           app.audio.play('click');
           renderShop();
@@ -5970,7 +5937,7 @@
     renderCategoryTabs();
     body.appendChild(catSeg);
     body.appendChild(shopFilterCtrl.el);
-    shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'balls' || curCategory === 'stars');
+    shopFilterCtrl.setVisible(curCategory === 'skins' || curCategory === 'stars');
 
     // Product Catalogue Grid
     var catalogueGrid = document.createElement('div');
@@ -6011,23 +5978,20 @@
       modal.className = 'modal fvh-item-modal fvh-item-modal-3d';
 
       var owned = (app.store && app.store.data && app.store.data.owned) || [];
-      var isBallModal = (item.category === 'balls' || item.category === 'balls_footy' || item.category === 'balls_hoops' || String(item.id).startsWith('ball_'));
-      var ballSport = (item.category === 'balls_hoops' || item.mode === 'hoops' || String(item.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
       var targetHero = (item.mode === 'hoops' || String(item.id).includes('hoops')) ? 'hoops' : ((item.mode === 'footy' || String(item.id).includes('footy')) ? 'footy' : curChar);
       var curEquipped = (app.store && app.store.data && app.store.data.equipped) || {};
-      var expectedModalEq = isBallModal ? resolveEquippedItemId(curEquipped, 'balls', ballSport) : resolveEquippedItemId(curEquipped, 'skins', targetHero);
+      var expectedModalEq = resolveEquippedItemId(curEquipped, 'skins', targetHero);
       var isEquipped = (canonItemId(item.id) === expectedModalEq);
       var isOwned = (isItemOwnedInList(owned, item.id) || Boolean(item.isDefault));
       var rarKey = item.rarity || 'common';
       var localizedRarity = tr('rarity_' + rarKey) || rarKey.toUpperCase();
       var localizedItemName = trItem(item.name);
       var isStarItem = (item.currency === 'star' || item.category === 'stars');
-      var isSkinModal = !isBallModal && (item.category === 'skins' || item.category === 'stars' || String(item.id).startsWith('footy_') || String(item.id).startsWith('hoops_') || String(item.id).startsWith('skin_'));
+      var isSkinModal = (item.category === 'skins' || item.category === 'stars' || String(item.id).startsWith('footy_') || String(item.id).startsWith('hoops_') || String(item.id).startsWith('skin_'));
       var lang = getActiveLang();
 
       var categoryLabel = '';
       if (isStarItem) categoryLabel = (lang === 'ru' ? 'Эксклюзив Telegram Stars' : 'Telegram Stars Exclusive');
-      else if (isBallModal) categoryLabel = (ballSport === 'footy' ? (lang === 'ru' ? 'Футбольный мяч ⚽' : 'Football ⚽') : (lang === 'ru' ? 'Баскетбольный мяч 🏀' : 'Basketball 🏀'));
       else if (item.category === 'skins') categoryLabel = tr('catSkins');
       else categoryLabel = tr('storeSub');
 
@@ -6080,11 +6044,11 @@
         equipNowBtn.onclick = function () {
           var pid = getAppPlayerId(app);
           var cId = canonItemId(item.id);
-          var canonicalSlot = isBallModal ? ('ball.' + ballSport) : ('skin.' + targetHero);
+          var canonicalSlot = 'skin.' + targetHero;
           app.store.update(function (d) {
             if (!d.equipped) d.equipped = {};
             d.equipped[canonicalSlot] = cId;
-            d.equipped[isBallModal ? 'ball' : 'skin'] = cId;
+            d.equipped.skin = cId;
           });
           if (app.store && typeof app.store.flush === 'function') app.store.flush();
           app.audio.play('equip');
@@ -6103,7 +6067,7 @@
         openWardrobeBtn.onclick = function () {
           closeInspector();
           app.audio.play('click');
-          var targetSlot = isBallModal ? 'balls' : ((item.currency === 'star' || item.category === 'stars') ? 'stars' : 'skins');
+          var targetSlot = (item.currency === 'star' || item.category === 'stars') ? 'stars' : 'skins';
           app.go('characters', { char: curChar, slot: targetSlot });
         };
         actionsBox.appendChild(openWardrobeBtn);
@@ -6659,7 +6623,7 @@
           '  <div style="font-size:28px;flex-shrink:0;">🎁</div>' +
           '  <div>' +
           '    <div style="font-weight:900;font-size:14px;color:#6ee7b7;letter-spacing:0.5px;">' + (isRuBundles ? 'МИСТЕРИ ПАКИ ЗА FVH COIN' : 'COIN MYSTERY PACKS') + '</div>' +
-          '    <div style="font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.4;">' + (isRuBundles ? 'Открывайте за монеты или подарочные жетоны: редкие формы, мячи и шанс на Мифик!' : 'Open with FvH Coins or free pack tokens: rare kits, balls & Mythic drop chance!') + '</div>' +
+          '    <div style="font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.4;">' + (isRuBundles ? 'Открывайте за монеты или подарочные жетоны: редкие формы и шанс на Мифик!' : 'Open with FvH Coins or free pack tokens: rare kits & Mythic drop chance!') + '</div>' +
           '  </div>' +
           '</div>';
         catalogueGrid.appendChild(coinPacksNotice);
@@ -6672,7 +6636,7 @@
             cost: 250,
             rarity: 'rare',
             icon: (shopSport === 'footy' ? '⚽🎁' : '🏀🎁'),
-            desc: (isRuBundles ? 'Гарантированная форма или мяч + бонусные FvH Coin!' : 'Guaranteed kit or ball + bonus FvH Coins!')
+            desc: (isRuBundles ? 'Гарантированная форма или джерси + бонусные FvH Coin!' : 'Guaranteed kit or jersey + bonus FvH Coins!')
           },
           {
             id: 'clash',
@@ -6727,9 +6691,6 @@
         if (it.packExclusive || it.bundleOnly) return false;
         if (curRarity !== 'all' && it.rarity !== curRarity) return false;
         var isBallIt = (it.category === 'balls' || it.category === 'balls_footy' || it.category === 'balls_hoops' || String(it.id).startsWith('ball_'));
-        if (curCategory === 'balls') {
-          return isBallIt;
-        }
         if (isBallIt) return false;
         if (curCategory === 'skins') {
           return it.category === 'skins' && it.mode === shopSport;
@@ -6764,14 +6725,9 @@
         return;
       }
 
-      // Sort: active sport first for balls, then Mythic -> Legendary -> Epic -> Rare -> Common
+      // Sort: Mythic -> Legendary -> Epic -> Rare -> Common
       var rarityOrder = { 'mythic': 5, 'legendary': 4, 'epic': 3, 'rare': 2, 'common': 1 };
       filtered.sort(function (a, b) {
-        if (curCategory === 'balls') {
-          var aPref = (a.mode === shopSport || a.category === ('balls_' + shopSport)) ? 1 : 0;
-          var bPref = (b.mode === shopSport || b.category === ('balls_' + shopSport)) ? 1 : 0;
-          if (aPref !== bPref) return bPref - aPref;
-        }
         var rA = rarityOrder[a.rarity || 'common'] || 1;
         var rB = rarityOrder[b.rarity || 'common'] || 1;
         if (rB !== rA) return rB - rA;
@@ -6779,16 +6735,11 @@
       });
 
       var resolvedSkinEq = resolveEquippedItemId(eq, 'skins', curChar);
-      var resolvedBallEqFooty = resolveEquippedItemId(eq, 'balls', 'footy');
-      var resolvedBallEqHoops = resolveEquippedItemId(eq, 'balls', 'hoops');
 
       filtered.forEach(function (it) {
-        var isBallShop = (it.category === 'balls_footy' || it.category === 'balls_hoops' || it.category === 'balls' || String(it.id).startsWith('ball_'));
-        var ballSport = (it.category === 'balls_hoops' || it.mode === 'hoops' || String(it.id).indexOf('hoops') !== -1) ? 'hoops' : 'footy';
         var itemTargetHero = it.mode === 'hoops' ? 'hoops' : (it.mode === 'footy' ? 'footy' : curChar);
         var isOwned = (isItemOwnedInList(owned, it.id) || Boolean(it.isDefault));
-        var activeBallEq = (ballSport === 'hoops') ? resolvedBallEqHoops : resolvedBallEqFooty;
-        var isEquipped = isOwned && (canonItemId(it.id) === (isBallShop ? activeBallEq : resolvedSkinEq));
+        var isEquipped = isOwned && (canonItemId(it.id) === resolvedSkinEq);
 
         var card = document.createElement('div');
         var rarKey = it.rarity || 'common';
@@ -6797,16 +6748,15 @@
         var localizedRarity = tr('rarity_' + rarKey) || rarKey.toUpperCase();
         var localizedItemName = trItem(it.name);
         var isStarItem = (it.currency === 'star' || it.category === 'stars');
-        var sportTagHtml = isBallShop ? ('<span class="fvh-ball-sport-pill">' + (ballSport === 'footy' ? '⚽' : '🏀') + '</span>') : '';
 
         card.innerHTML =
           '<div class="fvh-card-head" style="display:flex;justify-content:space-between;align-items:center;">' +
           '  <span class="rar ' + rarKey + '">' + localizedRarity + '</span>' +
-          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10.5px;font-weight:700;">' + tr('equippedState') + '</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓ ' + tr('inCollection') + '</span>' : sportTagHtml)) +
+          (isEquipped ? '  <span class="fvh-card-owned-tag" style="color:#34d399;font-size:10.5px;font-weight:700;">' + tr('equippedState') + '</span>' : (isOwned ? '  <span class="fvh-card-owned-tag">✓ ' + tr('inCollection') + '</span>' : '')) +
           '</div>' +
           '<div class="fvh-card-thumb-wrap" style="position:relative;height:80px;display:flex;align-items:center;justify-content:center;cursor:pointer;">' +
           renderItemArtwork(it, 'thumb') +
-          (isBallShop ? '' : '<span class="fvh-card-3d-pill">3D</span>') +
+          '<span class="fvh-card-3d-pill">3D</span>' +
           '</div>' +
           '<div class="fvh-card-title" style="font-size:13px;font-weight:700;color:var(--text-pure);margin-bottom:8px;">' + localizedItemName + '</div>' +
           '<div class="fvh-card-action"></div>';
@@ -6824,11 +6774,11 @@
             e.stopPropagation();
             var pid = getAppPlayerId(app);
             var cId = canonItemId(it.id);
-            var canonicalSlot = isBallShop ? ('ball.' + ballSport) : ('skin.' + itemTargetHero);
+            var canonicalSlot = 'skin.' + itemTargetHero;
             app.store.update(function (d) {
               if (!d.equipped) d.equipped = {};
               d.equipped[canonicalSlot] = cId;
-              d.equipped[isBallShop ? 'ball' : 'skin'] = cId;
+              d.equipped.skin = cId;
             });
             if (app.store && typeof app.store.flush === 'function') app.store.flush();
             app.audio.play('equip');
@@ -6992,7 +6942,6 @@
 
     var tier = getTierInfo(place, isRu);
     var athLvl = ath.level || getLevelInfo(ath.xp || 0).level;
-    var athOvr = Math.min(99, Math.max(75, Math.round(82 + (ath.score || 0) / 250)));
 
     return '<div class="fvh-podium-col ' + pClass + (isHoops ? ' is-hoops' : ' is-footy') + '">' +
       crownHtml +
@@ -7092,10 +7041,10 @@
     athletes.push(myEntry);
 
     var fallbackRivals = [
-      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=16.0.0-pro', isCurrentUser: false },
-      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=16.0.0-pro', isCurrentUser: false },
-      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=16.0.0-pro', isCurrentUser: false },
-      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=16.0.0-pro', isCurrentUser: false }
+      { id: 'bot_marcus_footy', name: 'Marcus #7', char: 'footy', club: 'Footy United', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 11, baskets: 2, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 420, xp: 180, photoUrl: 'assets/icons/user_football.png?v=17.0.0-pro', isCurrentUser: false },
+      { id: 'bot_kai_hoops', name: 'Kai #11', char: 'hoops', club: 'Hoops Squad', wins: 4, losses: 2, matches: 6, winRate: 67, goals: 1, baskets: 14, winsByDiff: { easy: 2, normal: 2, hard: 0 }, coins: 410, xp: 175, photoUrl: 'assets/icons/user_basketball.png?v=17.0.0-pro', isCurrentUser: false },
+      { id: 'bot_leo_footy', name: 'Leo Striker', char: 'footy', club: 'Footy United', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 6, baskets: 1, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 260, xp: 95, photoUrl: 'assets/icons/user_football.png?v=17.0.0-pro', isCurrentUser: false },
+      { id: 'bot_dante_hoops', name: 'Dante Dunk', char: 'hoops', club: 'Hoops Squad', wins: 2, losses: 1, matches: 3, winRate: 67, goals: 0, baskets: 8, winsByDiff: { easy: 1, normal: 1, hard: 0 }, coins: 250, xp: 90, photoUrl: 'assets/icons/user_basketball.png?v=17.0.0-pro', isCurrentUser: false }
     ];
     fallbackRivals.forEach(function (rv) { athletes.push(rv); });
 
@@ -7525,7 +7474,6 @@
           ? tr('winsLossesLabel', { w: wins, l: losses }) + ' (' + tr('winRateLabel', { n: winRate }) + ')'
           : (matches + (isRu ? ' матчей' : ' matches'));
         var tier = getTierInfo(ath.rank || 999, isRu);
-        var athOvr = Math.min(99, Math.max(70, Math.round(75 + (ath.score || 0) / 300)));
         var athRowLvl = ath.level || getLevelInfo(ath.xp || 0).level;
 
         var row = document.createElement('div');
@@ -7931,14 +7879,13 @@
     var sLvlPr = Math.max(1, Math.min(10, upCur.stamina || 1));
     var spLvlPr = Math.max(1, Math.min(10, upCur.speed || 1));
     var kLvlPr = Math.max(1, Math.min(10, upCur.keeper || 1));
-    var prOvr = Math.round(70 + (((pLvlPr + sLvlPr + spLvlPr + kLvlPr) / 4 - 1) / 9) * 29);
 
     var skillsCard = document.createElement('div');
     skillsCard.className = 'fvh-card-panel fvh-profile-skills-card';
     skillsCard.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
       '  <div>' +
-      '    <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;text-transform:uppercase;color:' + (isFooty ? '#38bdf8' : '#fb923c') + ';">⚡ ' + tr('upgradesTitle') + ' · OVR ' + prOvr + '</div>' +
+      '    <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;text-transform:uppercase;color:' + (isFooty ? '#c6ff00' : '#ff5500') + ';">⚡ ' + tr('upgradesTitle') + ' · ' + (pLvlPr + sLvlPr + spLvlPr + kLvlPr) + '/40</div>' +
       '    <div style="font-size:12px;color:#cbd5e1;margin-top:4px;font-weight:700;">' +
       (lang === 'ru'
         ? ('Сила Lv.' + pLvlPr + ' · Скорость Lv.' + spLvlPr + ' · Выносливость Lv.' + sLvlPr + ' · Защита Lv.' + kLvlPr)
@@ -9321,21 +9268,21 @@
       var sp = selSport;
       lobbyHero.className = 'fvh-mode-lobby-hero ' + sp;
       lobbyHero.innerHTML =
-        '<div class="fvh-mode-sport-switch">' +
+        '<div class="fvh-mode-sport-switch fvh-sport-posters">' +
         '  <button type="button" class="fvh-sport-tab footy' + (sp === 'footy' ? ' on' : '') + '" data-sport="footy">' +
-        '    <span class="fvh-stab-ico footy">' + getUiIconSvg('nav_home_footy', 18) + '</span>' +
-        '    <span class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Футбол' : 'Football') + '</b><small>1v1 Arena</small></span>' +
+        '    <div class="fvh-poster-top"><span class="fvh-stab-ico footy">' + getUiIconSvg('nav_home_footy', 22) + '</span><span class="fvh-poster-tag">1v1 STADIUM</span></div>' +
+        '    <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Футбол' : 'Football') + '</b><small>' + (lang === 'ru' ? 'Газон · Вратарь · Удары' : 'Turf · Keeper · Strikes') + '</small></div>' +
         '  </button>' +
         '  <button type="button" class="fvh-sport-tab hoops' + (sp === 'hoops' ? ' on' : '') + '" data-sport="hoops">' +
-        '    <span class="fvh-stab-ico hoops">' + getUiIconSvg('nav_home_hoops', 18) + '</span>' +
-        '    <span class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Баскетбол' : 'Basketball') + '</b><small>1v1 Court</small></span>' +
+        '    <div class="fvh-poster-top"><span class="fvh-stab-ico hoops">' + getUiIconSvg('nav_home_hoops', 22) + '</span><span class="fvh-poster-tag">1v1 BLACKTOP</span></div>' +
+        '    <div class="fvh-stab-txt"><b>' + (lang === 'ru' ? 'Баскетбол' : 'Basketball') + '</b><small>' + (lang === 'ru' ? 'Паркет · Данки · Трёшки' : 'Court · Dunks · 3PT') + '</small></div>' +
         '  </button>' +
         '</div>' +
         '<div class="fvh-mode-lobby-meta fvh-mode-lobby-meta--center">' +
         '  <div class="fvh-mode-matchup-pill">' +
-        '    <span class="fvh-mu-side" style="color:' + youColor + ';">' + getUiIconSvg(isPlayerFooty ? 'nav_home_footy' : 'nav_home_hoops', 14) + ' <span>' + youTeamName + '</span></span>' +
+        '    <span class="fvh-mu-side" style="color:' + (isPlayerFooty ? '#c6ff00' : '#ff5500') + ';">' + getUiIconSvg(isPlayerFooty ? 'nav_home_footy' : 'nav_home_hoops', 14) + ' <span>' + youTeamName + '</span></span>' +
         '    <span class="fvh-mu-vs">VS</span>' +
-        '    <span class="fvh-mu-side" style="color:' + cpuColor + ';"><span>' + cpuTeamName + '</span> ' + getUiIconSvg(isPlayerFooty ? 'nav_home_hoops' : 'nav_home_footy', 14) + '</span>' +
+        '    <span class="fvh-mu-side" style="color:' + (!isPlayerFooty ? '#c6ff00' : '#ff5500') + ';"><span>' + cpuTeamName + '</span> ' + getUiIconSvg(isPlayerFooty ? 'nav_home_hoops' : 'nav_home_footy', 14) + '</span>' +
         '  </div>' +
         '</div>';
 
@@ -9903,35 +9850,25 @@
     topbar.querySelector('#fvh-btn-settings').onclick = function () { app.audio.play('click'); app.go('settings'); };
     topbar.querySelector('#fvh-btn-profile').onclick = function () { app.audio.play('click'); app.go('profile'); };
 
-    // 2. Faction Hero Card: Shows chosen faction, rival, team switcher, equipped cosmetics, locker & profile
+    // 2. Open-Air Broadcast Split Home Hub (Left: Full 3D Stage + Side Rail · Right/Bottom: Asymmetric Bento Console)
+    var homeGrid = document.createElement('div');
+    homeGrid.className = 'fvh-home-grid ' + curChar;
+
     var stage = document.createElement('section');
     stage.className = 'fvh-hero-stage solo-stage compact';
 
     var heroCard = document.createElement('div');
     heroCard.className = 'fvh-hero-card solo-hero-compact ' + curChar;
 
-    var badgeText = isFooty ? (getUiIconSvg('nav_home_footy', 14) + ' <span>FOOTY</span>') : (getUiIconSvg('nav_home_hoops', 14) + ' <span>HOOPS</span>');
-    var rivalText = '<span style="display:inline-flex;align-items:center;gap:5px;">' + getUiIconSvg('swords', 13) + ' <span>' + tr('rivalTeamLabel') + ': ' + (isFooty ? 'HOOPS' : 'FOOTY') + '</span></span>';
-
-    // Equipped cosmetics labels (authoritative per chosen team)
+    // Equipped cosmetics labels (authoritative per chosen team, zero OVR)
     var eq = d.equipped || {};
     var activeKitId = resolveEquippedItemId(eq, 'skins', curChar);
     var equippedJersey = getItemLabelById(activeKitId, isFooty ? 'Классика #10' : 'Классика #23');
-
-    var up = d.upgrades || { power: 1, stamina: 1, keeper: 1, speed: 1 };
-    var pLvl = Math.max(1, Math.min(10, up.power || 1));
-    var sLvl = Math.max(1, Math.min(10, up.stamina || 1));
-    var kLvl = Math.max(1, Math.min(10, up.keeper || 1));
-    var spLvl = Math.max(1, Math.min(10, up.speed || 1));
-    var avgLvl = (pLvl + sLvl + kLvl + spLvl) / 4;
-    var ovr = Math.round(70 + ((avgLvl - 1) / 9) * 29);
 
     var charPortraitHtml = getCharacterDisplayHtml(curChar, null, { showJerseyTag: false });
 
     var footyActive = isFooty ? ' active' : '';
     var hoopsActive = !isFooty ? ' active' : '';
-    var footyOvr = ovr;
-    var hoopsOvr = ovr;
 
     var myClubTag = lang === 'ru' ? 'МОЙ КЛУБ' : 'MY CLUB';
     var rivalClubTag = lang === 'ru' ? 'СОПЕРНИК' : 'RIVAL';
@@ -9940,37 +9877,48 @@
       '<div class="fvh-rivalry-bar-symmetrical fvh-solo-compact-header">' +
       '  <div class="fvh-rival-side footy' + footyActive + '" data-side="footy" title="' + (isFooty ? (lang === 'ru' ? 'Ваш атлет FOOTY' : 'Your FOOTY Athlete') : (lang === 'ru' ? 'Соперник FOOTY' : 'Rival FOOTY')) + '">' +
       '    <div class="fvh-rival-brand">' +
-      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_footy', 16) + '</span>' +
+      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_footy', 15) + '</span>' +
       '      <span class="fvh-rival-name">FOOTY</span>' +
       '      <span class="fvh-rival-role-tag">' + (isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '    </div>' +
       '  </div>' +
       '  <div class="fvh-rivalry-center-badge">' +
-      '    <button type="button" class="fvh-team-switch-btn" title="' + (lang === 'ru' ? 'Война клубов и рейтинг' : 'Club War & Leaderboard') + '">VS ⚔️</button>' +
+      '    <button type="button" class="fvh-team-switch-btn" title="' + (lang === 'ru' ? 'Война клубов и рейтинг' : 'Club War & Leaderboard') + '">VS</button>' +
       '  </div>' +
       '  <div class="fvh-rival-side hoops' + hoopsActive + '" data-side="hoops" title="' + (!isFooty ? (lang === 'ru' ? 'Ваш атлет HOOPS' : 'Your HOOPS Athlete') : (lang === 'ru' ? 'Соперник HOOPS' : 'Rival HOOPS')) + '">' +
       '    <div class="fvh-rival-brand">' +
       '      <span class="fvh-rival-role-tag">' + (!isFooty ? myClubTag : rivalClubTag) + '</span>' +
       '      <span class="fvh-rival-name">HOOPS</span>' +
-      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_hoops', 16) + '</span>' +
+      '      <span class="fvh-rival-icon" style="display:inline-flex;align-items:center;">' + getUiIconSvg('nav_home_hoops', 15) + '</span>' +
       '    </div>' +
       '  </div>' +
       '</div>' +
-      '<div class="solo-avatar-box" style="width:100%;height:clamp(225px, 32vh, 285px);display:flex;align-items:center;justify-content:center;position:relative;margin:2px 0;">' +
+      '<div class="solo-avatar-box fvh-open-arena-stage">' +
       '  <div class="fvh-hero-spotlight"></div>' +
       '  <div class="fvh-hero-podium-disc"></div>' +
-      '  <div class="fvh-hero-ovr-shield"><span>OVR</span><strong>' + ovr + '</strong></div>' +
       charPortraitHtml +
+      '  <div class="fvh-hero-side-rail">' +
+      '    <button type="button" class="fvh-rail-btn primary fvh-hero-locker-btn" title="' + (lang === 'ru' ? 'Гардероб и формы' : 'Locker & Kits') + '">' +
+      '      <span class="fvh-rail-ico">' + getUiIconSvg('jersey', 17) + '</span>' +
+      '      <span class="fvh-rail-lbl">' + (lang === 'ru' ? 'Форма' : 'Gear') + '</span>' +
+      '    </button>' +
+      '    <button type="button" class="fvh-rail-btn fvh-hero-skills-btn" title="' + (lang === 'ru' ? 'Прокачка навыков' : 'Skill Training') + '">' +
+      '      <span class="fvh-rail-ico">⚡</span>' +
+      '      <span class="fvh-rail-lbl">Lv.' + playerLevel + '</span>' +
+      '    </button>' +
+      '    <button type="button" class="fvh-rail-btn fvh-rail-top-btn" title="' + tr('leaderboard') + '">' +
+      '      <span class="fvh-rail-ico">' + getUiIconSvg('trophy', 16) + '</span>' +
+      '      <span class="fvh-rail-lbl">' + (lang === 'ru' ? 'Топ' : 'Rank') + '</span>' +
+      '    </button>' +
+      '  </div>' +
       '</div>' +
       '<div class="fvh-equipped-preview-bar">' +
       '  <div class="fvh-equipped-kit-info">' +
-      '    <span style="display:inline-flex;align-items:center;">' + getUiIconSvg('jersey', 14) + '</span>' +
-      '    <strong style="color:#fff;">' + escapeHtml(equippedJersey) + '</strong>' +
+      '    <span class="fvh-kit-dot"></span>' +
+      '    <span class="fvh-kit-prefix">' + (isFooty ? 'FOOTY #10' : 'HOOPS #23') + '</span>' +
+      '    <strong>' + escapeHtml(equippedJersey) + '</strong>' +
       '  </div>' +
-      '  <div class="fvh-hero-quick-actions">' +
-      '    <button type="button" class="fvh-hero-chip-btn fvh-hero-skills-btn">⚡ Lv.' + playerLevel + '</button>' +
-      '    <button type="button" class="fvh-hero-chip-btn primary fvh-hero-locker-btn">👕 ' + (lang === 'ru' ? 'Форма' : 'Gear') + '</button>' +
-      '  </div>' +
+      '  <span class="fvh-kit-swap-hint">' + (lang === 'ru' ? 'Сменить ➔' : 'Swap ➔') + '</span>' +
       '</div>';
 
     var heroSkillsBtn = heroCard.querySelector('.fvh-hero-skills-btn');
@@ -9987,6 +9935,14 @@
         e.stopPropagation();
         app.audio.play('click');
         app.openCharacterLocker(curChar);
+      };
+    }
+    var railTopBtn = heroCard.querySelector('.fvh-rail-top-btn');
+    if (railTopBtn) {
+      railTopBtn.onclick = function (e) {
+        e.stopPropagation();
+        app.audio.play('click');
+        app.go('leaderboard');
       };
     }
     var teamSwitchBtn = heroCard.querySelector('.fvh-team-switch-btn');
@@ -10017,23 +9973,23 @@
     };
 
     stage.appendChild(heroCard);
-    screen.appendChild(stage);
+    homeGrid.appendChild(stage);
 
-    // 3. Dominant PLAY Button: The primary call-to-action on the screen
+    // 3. Asymmetric Command Console (Right column on Desktop, Lower deck on Mobile)
+    var commandCol = document.createElement('div');
+    commandCol.className = 'fvh-command-column ' + curChar;
+
     var actionDeck = document.createElement('div');
     actionDeck.className = 'fvh-action-deck';
-    actionDeck.style.width = '100%';
-    actionDeck.style.maxWidth = '480px';
-    actionDeck.style.marginBottom = '10px';
 
     var playBtn = document.createElement('button');
     playBtn.className = 'fvh-btn-play-hero ' + curChar;
     var playTitle = lang === 'ru' ? 'ИГРАТЬ' : 'PLAY MATCH';
-    var playSub = lang === 'ru' ? 'Одиночный матч • Футбол и Баскетбол' : 'Solo Match • Football & Basketball';
+    var playSub = lang === 'ru' ? 'Футбол и Баскетбол · 1v1 Арена' : 'Football & Basketball · 1v1 Arena';
 
     playBtn.innerHTML =
       '<div class="play-row">' +
-      '  <span class="play-icon">' + getUiIconSvg('play', 16) + '</span>' +
+      '  <span class="play-icon">' + getUiIconSvg('play', 18) + '</span>' +
       '  <span class="play-text">' + playTitle + '</span>' +
       '</div>' +
       '<span class="play-sub">' + playSub + '</span>';
@@ -10043,36 +9999,42 @@
       app.showModeSelect();
     };
     actionDeck.appendChild(playBtn);
-    screen.appendChild(actionDeck);
+    commandCol.appendChild(actionDeck);
 
-    // 3.5 Play-to-Airdrop Banner: Direct access to $FOOTY / $HOOPS token earning
+    // 3.5 Side-by-Side Bento Pair: Airdrop Ticket + Club War Live Meter
+    var bentoPair = document.createElement('div');
+    bentoPair.className = 'fvh-bento-pair';
+
     var airdropStats = calculateAirdropStats(d);
     var airdropBanner = document.createElement('div');
     airdropBanner.className = 'fvh-airdrop-banner ' + curChar;
-    var airdropTokenTag = isFooty ? (getUiIconSvg('nav_home_footy', 14) + ' <span>$FOOTY</span>') : (getUiIconSvg('nav_home_hoops', 14) + ' <span>$HOOPS</span>');
+    var airdropTokenTag = isFooty ? '$FOOTY' : '$HOOPS';
 
     airdropBanner.innerHTML =
       '<div class="fvh-airdrop-banner-left">' +
-      '  <div class="fvh-airdrop-banner-icon">' + getUiIconSvg('coin', 26) + '</div>' +
+      '  <div class="fvh-airdrop-banner-icon">' + getUiIconSvg('coin', 22) + '</div>' +
       '  <div class="fvh-airdrop-banner-text">' +
-      '    <div class="fvh-airdrop-banner-title">' + (lang === 'ru' ? 'PLAY-TO-AIRDROP · ' + airdropTokenTag : 'PLAY-TO-AIRDROP · ' + airdropTokenTag) + '</div>' +
+      '    <div class="fvh-airdrop-banner-title">AIRDROP · ' + airdropTokenTag + '</div>' +
       '    <div class="fvh-airdrop-banner-sub">' +
       (lang === 'ru'
-        ? 'Очки: <b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · Буст: <b>' + airdropStats.multiplier + '</b> · ' + (airdropStats.hasWallet ? '💎 Кошелёк ок' : 'Как получить? →')
-        : 'Score: <b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · Boost: <b>' + airdropStats.multiplier + '</b> · ' + (airdropStats.hasWallet ? '💎 Wallet OK' : 'How to claim →')) +
+        ? '<b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · ' + airdropStats.multiplier
+        : '<b>' + airdropStats.pts.toLocaleString() + ' PTS</b> · ' + airdropStats.multiplier) +
       '    </div>' +
       '  </div>' +
       '</div>' +
-      '<button type="button" class="fvh-airdrop-banner-badge">' + tr('airdropBannerBtn') + '</button>';
+      '<button type="button" class="fvh-airdrop-banner-badge">' + (lang === 'ru' ? 'Дроп →' : 'Drop →') + '</button>';
 
     airdropBanner.onclick = function () {
       app.audio.play('click');
       app.go('airdrop');
     };
-    screen.appendChild(airdropBanner);
+    bentoPair.appendChild(airdropBanner);
 
-    // 5. Token Rivalry Compact Ticker
-    screen.appendChild(createRivalryTicker(app));
+    // 5. Token Rivalry Compact Ticker inside Bento Pair
+    bentoPair.appendChild(createRivalryTicker(app));
+    commandCol.appendChild(bentoPair);
+    homeGrid.appendChild(commandCol);
+    screen.appendChild(homeGrid);
 
     // Bottom Spacer for iOS WebKit Telegram Mini App safe scrolling
     screen.appendChild(createScrollBottomSpacer());

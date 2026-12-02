@@ -623,6 +623,19 @@ const QUEST_REWARDS = {
   'w_dunks4': { coins: 300, xp: 110, pack: 'hoops' },
   'w_hard1': { coins: 400, xp: 150, pack: 'clash' },
   'a_first_win': { coins: 100, xp: 50 },
+  // One-Time Career Quests (replaces rotating daily/weekly resets)
+  'q1_first_match': { coins: 80, xp: 30 },
+  'q1_first_win': { coins: 120, xp: 50 },
+  'q1_footy_5': { coins: 180, xp: 75, pack: 'footy' },
+  'q1_hoops_5': { coins: 180, xp: 75, pack: 'hoops' },
+  'q1_goals_5': { coins: 150, xp: 60 },
+  'q1_points_25': { coins: 150, xp: 60 },
+  'q1_tackles_10': { coins: 200, xp: 80, pack: 'footy' },
+  'q1_threes_5': { coins: 220, xp: 85, pack: 'hoops' },
+  'q1_dunks_5': { coins: 260, xp: 100, pack: 'hoops' },
+  'q1_matches_15': { coins: 350, xp: 140, pack: 'clash' },
+  'q1_wins_10': { coins: 500, xp: 200, pack: 'clash' },
+  'q1_win_hard': { coins: 400, xp: 160, pack: 'clash' },
   // Approved Stage 1 Social Tasks: 50 FvH Coin each
   'q_sub_tg': { coins: 50, xp: 50 },
   'q_sub_chat': { coins: 50, xp: 50 },
@@ -3917,6 +3930,7 @@ const server = http.createServer((req, res) => {
 
         bundle.items.forEach(it => {
           if (it.type === 'cosmetic') {
+            if (String(it.id || '').startsWith('ball_')) return;
             const cId = LEGACY_ITEM_ALIASES[it.id] || it.id;
             if (!player.owned.includes(cId)) {
               player.owned.push(cId);
@@ -3973,6 +3987,10 @@ const server = http.createServer((req, res) => {
       const catItem = ITEM_CATALOG[canonicalId] || ITEM_CATALOG[itemId];
       if (!catItem) {
         return sendJson(res, 404, { ok: false, error: 'item_not_found', message: 'Item does not exist in store catalog' });
+      }
+
+      if (catItem.category === 'balls' || catItem.category === 'balls_footy' || catItem.category === 'balls_hoops' || String(canonicalId).startsWith('ball_')) {
+        return sendJson(res, 400, { ok: false, error: 'item_removed', message: 'Ball customization has been removed from shop' });
       }
 
       if (catItem.packExclusive) {
@@ -4180,6 +4198,27 @@ const server = http.createServer((req, res) => {
             });
           }
         }
+        // Authoritatively sync cumulative one-time career quest progress from player.stats
+        if (!player.quests) player.quests = { dailyKey: '', weeklyKey: '', progress: {}, claimed: {}, verification: {} };
+        if (!player.quests.progress) player.quests.progress = {};
+        const stSync = player.stats || {};
+        const oneTimeProgress = {
+          'q1_first_match': Math.min(1, stSync.played || 0),
+          'q1_first_win': Math.min(1, stSync.wins || 0),
+          'q1_footy_5': Math.min(5, (stSync.playedByMode && stSync.playedByMode.footy) || 0),
+          'q1_hoops_5': Math.min(5, (stSync.playedByMode && stSync.playedByMode.hoops) || 0),
+          'q1_goals_5': Math.min(5, stSync.goals || 0),
+          'q1_points_25': Math.min(25, stSync.baskets || 0),
+          'q1_tackles_10': Math.min(10, stSync.tackles || 0),
+          'q1_threes_5': Math.min(5, stSync.threes || 0),
+          'q1_dunks_5': Math.min(5, stSync.dunks || 0),
+          'q1_matches_15': Math.min(15, stSync.played || 0),
+          'q1_wins_10': Math.min(10, stSync.wins || 0),
+          'q1_win_hard': Math.min(1, (stSync.winsByDiff && stSync.winsByDiff.hard) || 0)
+        };
+        Object.keys(oneTimeProgress).forEach(qid => {
+          player.quests.progress[qid] = Math.max(Number(player.quests.progress[qid] || 0), oneTimeProgress[qid]);
+        });
         if (!player.selectedCharacter && (meta.mode === 'footy' || meta.mode === 'hoops')) {
           player.selectedCharacter = meta.mode;
         }
@@ -4330,7 +4369,7 @@ const server = http.createServer((req, res) => {
           return sendJson(res, 404, { ok: false, error: 'quest_not_found' });
         }
 
-        if (player.claimedQuests.includes(questId)) {
+        if (player.claimedQuests.includes(questId) || player.claimedQuests.includes(baseQuestId) || (player.quests && player.quests.claimed && player.quests.claimed[baseQuestId])) {
           return sendJson(res, 400, { ok: false, error: 'quest_already_claimed', message: 'Quest already claimed' });
         }
 

@@ -14,9 +14,9 @@ import * as SkeletonUtils from '../assets/vendor/three/SkeletonUtils.js';
 import { RoomEnvironment } from '../assets/vendor/three/RoomEnvironment.js';
 
 const CHAR_GLB_URLS = {
-  footy: '/assets/characters/footy10.glb?v=16.0.0-pro',
-  hoops: '/assets/characters/hoops23.glb?v=16.0.0-pro',
-  keeper: '/assets/characters/keeper1.glb?v=16.0.0-pro'
+  footy: '/assets/characters/footy10.glb?v=17.0.0-pro',
+  hoops: '/assets/characters/hoops23.glb?v=17.0.0-pro',
+  keeper: '/assets/characters/keeper1.glb?v=17.0.0-pro'
 };
 
 const _gltfLoader = new GLTFLoader();
@@ -643,21 +643,18 @@ class ThreeMatchSession {
     const adCfg = this.opts.adConfig || {};
     if (adCfg.enabled === false) return;
 
-    const pChar = this.opts.playerChar === 'hoops' ? 'HOOPS' : 'FOOTY';
-    const oChar = pChar === 'FOOTY' ? 'HOOPS' : 'FOOTY';
-    const sc = (this.sim && this.sim.score) || [0, 0];
-    const scoreSlide = { text: `${pChar}  ${sc[0]} : ${sc[1]}  ${oChar}`, accent: pChar === 'FOOTY' ? 0x00f0ff : 0xf97316, color: 0xffffff };
     const cfgSlides = (mode === 'hoops' ? adCfg.hoopsSlides : adCfg.footySlides) || adCfg.slides || [];
-    const slides = [
-      scoreSlide,
-      { text: 'FOOTY vs HOOPS · ARENA CLASH', accent: accentHex, color: 0xffffff },
-      { text: '$FOOTY vs $HOOPS • PLAY-TO-AIRDROP', accent: 0xfacc15, color: 0xffffff },
-      ...cfgSlides.slice(0, 1)
-    ];
+    const slides = (cfgSlides && cfgSlides.length)
+      ? cfgSlides.map((s) => Object.assign({}, s, { text: 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА' }))
+      : [
+          { text: 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА', accent: accentHex, color: 0xffffff },
+          { text: 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА', accent: 0xfacc15, color: 0xffffff },
+          { text: 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА', accent: 0x38bdf8, color: 0xffffff }
+        ];
 
     this.ledSlideTexs = slides.map((s) => this._makeLedCanvasTex(s, 1));
-    this.ledScoreTex = this.ledSlideTexs[0];
-    this.ledLastScoreKey = `${sc[0]}:${sc[1]}`;
+    this.ledScoreTex = null;
+    this.ledLastScoreKey = '';
 
     const cabinetMat = new THREE.MeshStandardMaterial({ color: t.boards ?? 0x070b14, roughness: 0.42, metalness: 0.45 });
     const mkLedBoard = (len, height, x, y, z, rotY, tiltX, repX = 1) => {
@@ -690,7 +687,7 @@ class ThreeMatchSession {
       grp.add(face);
 
       this.scene.add(grp);
-      this.ledBoards.push({ mat: screenMat, repX });
+      this.ledBoards.push({ mat: screenMat, repX, slideText: (slides[0] && slides[0].text) || 'ЗДЕСЬ МОЖЕТ БЫТЬ ВАША РЕКЛАМА' });
     };
 
     if (mode === 'footy') {
@@ -1050,8 +1047,8 @@ class ThreeMatchSession {
             if (obj.material.length === 1) obj.material = obj.material[0];
           } else if (obj.isBone) {
             if (obj.name === 'Body') entry.bodyBone = obj;
-            else if (obj.name === 'Wrist.R') entry.wristR = obj;
-            else if (obj.name === 'Wrist.L') entry.wristL = obj;
+            else if (obj.name === 'Wrist.R' || obj.name === 'WristR') entry.wristR = obj;
+            else if (obj.name === 'Wrist.L' || obj.name === 'WristL') entry.wristL = obj;
           }
         });
 
@@ -1182,30 +1179,6 @@ class ThreeMatchSession {
     this.ledClock += h;
     if (this.ledFlashT > 0) this.ledFlashT = Math.max(0, this.ledFlashT - h);
 
-    // Update dynamic match score slide if scoreboard changed
-    const sc = (this.sim && this.sim.score) || [0, 0];
-    const scoreKey = `${sc[0]}:${sc[1]}`;
-    if (scoreKey !== this.ledLastScoreKey && this.ledScoreTex) {
-      this.ledLastScoreKey = scoreKey;
-      const pChar = this.opts.playerChar === 'hoops' ? 'HOOPS' : 'FOOTY';
-      const oChar = pChar === 'FOOTY' ? 'HOOPS' : 'FOOTY';
-      const newTex = this._makeLedCanvasTex({
-        text: `${pChar}  ${sc[0]} : ${sc[1]}  ${oChar}`,
-        accent: pChar === 'FOOTY' ? 0x00f0ff : 0xf97316,
-        color: 0xffffff
-      }, 1);
-      if (this.ledSlideTexs[0]) this.ledSlideTexs[0].dispose();
-      this.ledSlideTexs[0] = newTex;
-      this.ledScoreTex = newTex;
-      this.ledFlashT = 1.4;
-      if (this.ledSlideIdx === 0) {
-        for (const b of this.ledBoards) {
-          b.mat.map.image = newTex.image;
-          b.mat.map.needsUpdate = true;
-        }
-      }
-    }
-
     const nextSlide = Math.floor(this.ledClock / 4.8) % this.ledSlideTexs.length;
     if (nextSlide !== this.ledSlideIdx) {
       this.ledSlideIdx = nextSlide;
@@ -1325,9 +1298,9 @@ class ThreeMatchSession {
         const bounceCycle = Math.abs(Math.sin((owner.runPhase || 0) * 1.15 + this._clockTime * 4.5));
         if (socketBone) {
           socketBone.getWorldPosition(this._v1);
-          const handY = Math.max(vr + 0.16, this._v1.y - 0.10);
-          bx = THREE.MathUtils.lerp(b.x, this._v1.x + (owner.fx || 0) * 0.14, 0.55);
-          bz = THREE.MathUtils.lerp(b.z, this._v1.z + (owner.fz || 1) * 0.14, 0.55);
+          const handY = Math.max(vr + 0.08, this._v1.y - vr - 0.03);
+          bx = THREE.MathUtils.lerp(b.x, this._v1.x + (owner.fx || 0) * 0.09, 0.88);
+          bz = THREE.MathUtils.lerp(b.z, this._v1.z + (owner.fz || 1) * 0.09, 0.88);
           by = THREE.MathUtils.lerp(vr, handY, Math.pow(bounceCycle, 0.65));
           if (bounceCycle < 0.14) { sx = 1.11; sy = 0.84; sz = 1.11; }
         }

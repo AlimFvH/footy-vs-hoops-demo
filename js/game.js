@@ -207,6 +207,8 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             swish: ['assets/audio/shot_swish.wav', 'assets/audio/variants/swish_v1.wav', 'assets/audio/variants/swish_v2.wav', 'assets/audio/variants/swish_v3.wav', 'assets/audio/variants/swish_v4.wav', 'assets/audio/variants/swish_v5.wav'],
                             dunk: ['assets/audio/dunk_slam.wav', 'assets/audio/variants/dunk_v1.wav', 'assets/audio/variants/dunk_v2.wav', 'assets/audio/variants/dunk_v3.wav', 'assets/audio/variants/dunk_v4.wav', 'assets/audio/variants/dunk_v5.wav'],
                             steal: ['assets/audio/steal_swipe.wav', 'assets/audio/variants/steal_v1.wav', 'assets/audio/variants/steal_v2.wav', 'assets/audio/variants/steal_v3.wav', 'assets/audio/variants/steal_v4.wav', 'assets/audio/variants/steal_v5.wav'],
+                            tackle_steal_footy: ['assets/audio/tackle_steal_footy.wav', 'assets/audio/variants/tackle_steal_v1.wav', 'assets/audio/variants/tackle_steal_v2.wav'],
+                            miss: ['assets/audio/tackle_miss.wav', 'assets/audio/variants/tackle_miss_v1.wav'],
                             steal_swoosh: ['assets/audio/steal_swoosh.wav', 'assets/audio/variants/steal_swoosh_v1.wav'],
                             save: ['assets/audio/keeper_save.wav', 'assets/audio/variants/save_v1.wav', 'assets/audio/variants/save_v2.wav', 'assets/audio/variants/save_v3.wav'],
                             rim: ['assets/audio/rim_clang.wav'],
@@ -255,7 +257,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                             music_pluck_3: ['assets/audio/music/music_pluck_3.wav']
                         };
                         const AUDIO_VERSION = '6.0.0-release';
-                        const AUDIO_REVISION = '16.0.0-pro';
+                        const AUDIO_REVISION = '17.0.0-pro';
                         const decodedUrlPromises = new Map();
                         const loadDecoded = (url) => {
                             if (!decodedUrlPromises.has(url)) {
@@ -371,7 +373,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
             if (!c || c.state !== 'running')
                 return;
             const now = c.currentTime;
-            const gap = { bounce: 0.07, bounce_footy: 0.08, dribble: 0.14, dribble_court: 0.13, dunk: 0.1, kick: 0.05, pass: 0.07, pass_hoops: 0.07, shot_hoops: 0.08, tackle: 0.09, steal_swoosh: 0.24, squeak: 0.30, save: 0.14, rim: 0.05, post: 0.05, step: 0.24, step_court: 0.24, tick: 0.05, click: 0.04, buy: 0.1, claim: 0.1, equip: 0.08 };
+            const gap = { bounce: 0.07, bounce_footy: 0.08, dribble: 0.14, dribble_court: 0.13, dunk: 0.1, kick: 0.05, pass: 0.07, pass_hoops: 0.07, shot_hoops: 0.08, tackle: 0.09, tackle_steal_footy: 0.09, miss: 0.16, steal_swoosh: 0.24, squeak: 0.30, save: 0.14, rim: 0.05, post: 0.05, step: 0.24, step_court: 0.24, tick: 0.05, click: 0.04, buy: 0.1, claim: 0.1, equip: 0.08 };
             const g = gap[name];
             if (g !== undefined) {
                 if (now - ((_a = this.lastPlay[name]) !== null && _a !== void 0 ? _a : -9) < g)
@@ -420,7 +422,7 @@ define("core/audio", ["require", "exports"], function (require, exports) {
                     // Per-action broadcast RMS calibration tuned for v8.0 onset-zeroed studio foley WAVs
                     const gainMap = {
                         whistle: 0.56, whistleStart: 0.56, whistleEnd: 0.60, whistleRestart: 0.52, buzzer: 0.62,
-                        step: 0.24, step_court: 0.22, squeak: 0.34, tackle: 0.86, swish: 0.94,
+                        step: 0.24, step_court: 0.22, squeak: 0.34, tackle: 0.78, tackle_steal_footy: 0.88, miss: 0.44, swish: 0.94,
                         steal: 0.86, steal_swoosh: 0.58, save: 0.92,
                         dribble: 0.64, dribble_court: 0.82, bounce: 0.78, bounce_footy: 0.68,
                         pass: 0.82, pass_hoops: 0.80, kick: 0.96, shot: 0.96, shot_hoops: 0.88, dunk: 0.96,
@@ -4202,12 +4204,12 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
         celebrate: 1.6,
     };
     exports.FOOTBALL_DIFFICULTY = {
-        easy: { speed: 0.70, think: 0.48, shotErr: 0.65, tackleProb: 0.08, keeperSpeed: 2.0, canSprint: false, pressLead: 0.05, sprintDist: 9.0, tackleCooldownMin: 1.5, tackleRange: 2.2 },
-        normal: { speed: 0.88, think: 0.24, shotErr: 0.22, tackleProb: 0.22, keeperSpeed: 3.2, canSprint: true, pressLead: 0.12, sprintDist: 6.5, tackleCooldownMin: 1.2, tackleRange: 2.4 },
-        hard: { speed: 0.98, think: 0.14, shotErr: 0.09, tackleProb: 0.45, keeperSpeed: 4.2, canSprint: true, pressLead: 0.18, sprintDist: 4.5, tackleCooldownMin: 0.9, tackleRange: 2.6 }
+        easy: { speed: 0.70, think: 0.48, shotErr: 0.65, tackleProb: 0.08, keeperSpeed: 1.55, canSprint: false, pressLead: 0.05, sprintDist: 9.0, tackleCooldownMin: 1.5, tackleRange: 2.2 },
+        normal: { speed: 0.88, think: 0.24, shotErr: 0.22, tackleProb: 0.22, keeperSpeed: 2.25, canSprint: true, pressLead: 0.12, sprintDist: 6.5, tackleCooldownMin: 1.2, tackleRange: 2.4 },
+        hard: { speed: 0.98, think: 0.14, shotErr: 0.09, tackleProb: 0.45, keeperSpeed: 3.15, canSprint: true, pressLead: 0.18, sprintDist: 4.5, tackleCooldownMin: 0.9, tackleRange: 2.6 }
     };
-    const KEEPER_REACH = { easy: 1.05, normal: 1.35, hard: 1.65 };
-    const KEEPER_MISJUDGE = { easy: 2.4, normal: 1.4, hard: 0.85 };
+    const KEEPER_REACH = { easy: 0.78, normal: 0.92, hard: 1.08 };
+    const KEEPER_MISJUDGE = { easy: 3.1, normal: 2.1, hard: 1.3 };
     class FootballSim extends base_js_2.BaseSim {
         constructor(opts) {
             super(opts);
@@ -4326,7 +4328,7 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
         }
         keeperBaseSpeed(a) {
             const kMult = (a.team === 0 && this.boosts && this.boosts.keeper) ? this.boosts.keeper : 1.0;
-            return this.ai.keeperSpeed * (a.diveT > 0 ? 1.7 : 1) * kMult;
+            return this.ai.keeperSpeed * (a.diveT > 0 ? 1.38 : 1) * kMult;
         }
         kickBall(a, dx, dz, speed, vy, kind) {
             const b = this.ball;
@@ -4556,7 +4558,7 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
                 if (!inBoxK || !inBoxO)
                     continue;
                 const d = Math.hypot(k.x - owner.x, k.z - owner.z);
-                const reach = k.radius + owner.radius + (k.diveT > 0 ? 1.25 : 0.85);
+                const reach = k.radius + owner.radius + (k.diveT > 0 ? 0.72 : 0.45);
                 if (d <= reach) {
                     k.diveT = 0.55;
                     this.setOwner(k);
@@ -4756,8 +4758,9 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
                 const dx = b.x - a.x;
                 const dz = b.z - a.z;
                 const d = Math.hypot(dx, dz);
-                const extraReach = (isKeeper && (a.diveT > 0 || a.jumpT > 0)) ? 0.75 : 0;
-                const min = a.radius + b.r + extraReach;
+                const extraReach = (isKeeper && (a.diveT > 0 || a.jumpT > 0)) ? 0.14 : 0;
+                const effRadius = isKeeper ? 0.44 : a.radius;
+                const min = effRadius + b.r + extraReach;
                 if (d >= min || d < 1e-5)
                     continue;
                 const nx = dx / d;
@@ -4802,15 +4805,15 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
                 const keeper = a.role === 'keeper';
                 if (this.shotReleaseState && this.shotReleaseState.kickerId === a.id && !this.shotReleaseState.cleared)
                     continue;
-                const reach = keeper ? (kr + (a.diveT > 0 ? 0.6 : 0)) : 1.5;
+                const reach = keeper ? (kr + (a.diveT > 0 ? 0.25 : 0)) : 1.5;
                 const d = (0, math_js_5.dist2)(a.x, a.z, b.x, b.z);
                 if (d > reach)
                     continue;
-                const maxY = keeper ? ((a.jumpT > 0 || a.diveT > 0) ? 2.65 : 2.2) : 1.0;
+                const maxY = keeper ? ((a.jumpT > 0 || a.diveT > 0) ? 2.45 : 2.1) : 1.0;
                 if (b.y > maxY)
                     continue;
                 const rel = Math.hypot(b.vx - a.vx, b.vz - a.vz);
-                if (rel > (keeper ? 17 : 13.5))
+                if (rel > (keeper ? 13.5 : 13.5))
                     continue;
                 if (d < bestD) {
                     bestD = d;
@@ -4888,8 +4891,8 @@ define("sim/football", ["require", "exports", "sim/base", "sim/math"], function 
                 // Wake goalkeeper reflexes promptly on fast incoming shots toward their goal
                 if (a.role === 'keeper' && b && !b.owner) {
                     const ks = a.team === 0 ? 1 : -1;
-                    if (b.vz * ks > 5.0 && (exports.FB.L - b.z * ks) < 22) {
-                        const reactCap = this.difficulty === 'hard' ? 0.025 : (this.difficulty === 'normal' ? 0.045 : 0.085);
+                    if (b.vz * ks > 5.0 && (exports.FB.L - b.z * ks) < 20) {
+                        const reactCap = this.difficulty === 'hard' ? 0.06 : (this.difficulty === 'normal' ? 0.11 : 0.18);
                         if (a.thinkT > reactCap) a.thinkT = reactCap;
                     }
                 }
@@ -8842,7 +8845,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CameraRig = exports.CLOSE_UP = void 0;
     const NDC_LIMIT = 0.9;
-    exports.CLOSE_UP = { footy: 0.43, hoops: 0.42 };
+    exports.CLOSE_UP = { footy: 0.56, hoops: 0.54 };
     class CameraRig {
         constructor(mode, aspect, halfW, halfL) {
             this.mode = mode;
@@ -8850,7 +8853,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.cam = new scene_js_2.Camera();
             this.fx = 0;
             this.fz = 0;
-            this.dist = 15;
+            this.dist = 19;
             this.shakeAmt = 0;
             this.shakeT = 0;
             this.punchX = 0;
@@ -8861,8 +8864,8 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
             this.zoom = 1;
             this.baseFov = mode === 'footy' ? 46 : 45;
             this.cam.fov = this.baseFov;
-            this.elev = ((mode === 'footy' ? 21.0 : 26.0) * Math.PI) / 180;
-            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 6.6 : 6.0) : (aspect < 0.9 ? 5.6 : 5.1);
+            this.elev = ((mode === 'footy' ? 23.0 : 26.5) * Math.PI) / 180;
+            this.fitHalfZ = mode === 'footy' ? (aspect < 0.9 ? 8.2 : 7.4) : (aspect < 0.9 ? 7.0 : 6.4);
             this.maxHalfX = halfW + (mode === 'footy' ? 2.5 : 1.2);
             this.limitX = halfW;
             this.limitZ = halfL;
@@ -8873,7 +8876,7 @@ define("render/camera", ["require", "exports", "gfx/scene", "gfx/math"], functio
         setAspect(aspect) {
             this.aspect = aspect;
             this.cam.aspect = aspect;
-            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 6.6 : 6.0) : (aspect < 0.9 ? 5.6 : 5.1);
+            this.fitHalfZ = this.mode === 'footy' ? (aspect < 0.9 ? 8.2 : 7.4) : (aspect < 0.9 ? 7.0 : 6.4);
             this.snap = true;
         }
         shake(amount) {
@@ -10287,13 +10290,7 @@ define("render/matchview", ["require", "exports", "gfx/geometry", "gfx/math", "g
                 this.scene.root.add(c.root);
             }
             const fallbackBall = (mode === 'footy') ? 'ball_footy_classic' : 'ball_hoops_street';
-            const chosenBallId = eq['ball.' + mode] || eq.ball || fallbackBall;
-            const resolvedBallVis = Object.assign({}, visualOf(chosenBallId, fallbackBall), { id: chosenBallId });
-            if (resolvedBallVis && resolvedBallVis.mode && resolvedBallVis.mode !== mode) {
-                this.ballVisual = Object.assign({}, visualOf(fallbackBall, fallbackBall), { id: fallbackBall });
-            } else {
-                this.ballVisual = resolvedBallVis;
-            }
+            this.ballVisual = Object.assign({}, visualOf(fallbackBall, fallbackBall), { id: fallbackBall });
             const bt = new scene_js_5.Texture((0, textures_js_3.makeBallTexture)(this.ballVisual), { repeat: true, mipmap: true, srgb: true });
             // Clearly visible, bold tournament balls matching physics contact (r = 0.38m footy, 0.34m hoops)
             const r = (mode === 'footy') ? 0.38 : 0.34;
@@ -13753,16 +13750,21 @@ define("core/game", ["require", "exports", "gfx/renderer", "render/matchview", "
                 }
                 case 'tackleStart':
                     if (mine(e.id) || (e.dist === undefined || e.dist < 14)) {
-                        if (mode === 'hoops')
+                        if (mode === 'hoops') {
                             a.play('squeak', 0.85, 1, spatial);
-                        else if (e.power > 0.15)
-                            a.play('tackle', 0.82, 1.04, spatial);
-                        else
-                            a.play('steal_swoosh', 0.88, 1, spatial);
+                        } else if (e.power > 0.15) {
+                            a.play('tackle', 0.78, 1.0, spatial);
+                        } else {
+                            a.play('miss', 0.70, 1.04, spatial);
+                        }
                     }
                     break;
                 case 'tackleHit':
-                    a.play(e.stolen ? 'steal' : 'tackle', 1, 1, spatial);
+                    if (mode === 'hoops') {
+                        a.play(e.stolen ? 'steal' : 'tackle', 0.95, 1, spatial);
+                    } else {
+                        a.play(e.stolen ? 'tackle_steal_footy' : 'tackle', 0.92, 1, spatial);
+                    }
                     if (e.stolen && typeof window !== 'undefined' && window.GameFeel)
                         window.GameFeel.triggerHitStop(this, 0.028);
                     if (mine(e.id))
@@ -13770,7 +13772,7 @@ define("core/game", ["require", "exports", "gfx/renderer", "render/matchview", "
                     break;
                 case 'tackleMiss':
                     if (mine(e.id))
-                        a.play('miss');
+                        a.play('miss', 0.65, 0.98);
                     break;
                 case 'noStamina':
                     if (mine(e.id)) {
@@ -14011,7 +14013,7 @@ define("core/packs", ["require", "exports", "data/shop"], function (require, exp
     exports.DUP_REFUND = { common: 25, rare: 70, epic: 160, legendary: 400 };
     function packPool(id) {
         const def = exports.PACKS[id];
-        return shop_js_5.ITEMS.filter((i) => i.category !== 'boosts' && i.slot !== 'boost' && !i.isDefault && i.price > 0 && (def.mode === null || !i.mode || i.mode === def.mode));
+        return shop_js_5.ITEMS.filter((i) => i.category === 'skins' && !i.isDefault && i.price > 0 && (def.mode === null || !i.mode || i.mode === def.mode));
     }
     function hash(s) {
         let h = 2166136261;
@@ -14109,7 +14111,7 @@ define("core/packs", ["require", "exports", "data/shop"], function (require, exp
 define("core/quests", ["require", "exports", "services/config", "core/packs"], function (require, exports, config_js_1, packs_js_1) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.EVENTS = exports.REFERRAL = exports.SOCIAL = exports.WEEKLY_POOL = exports.DAILY_POOL = void 0;
+    exports.EVENTS = exports.REFERRAL = exports.SOCIAL = exports.ONE_TIME_QUESTS = exports.WEEKLY_POOL = exports.DAILY_POOL = void 0;
     exports.dayKey = dayKey;
     exports.weekKey = weekKey;
     exports.msUntilNextDay = msUntilNextDay;
@@ -14117,34 +14119,30 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
     exports.pickFor = pickFor;
     exports.activeDaily = activeDaily;
     exports.activeWeekly = activeWeekly;
+    exports.activeOneTime = activeOneTime;
     exports.questsFor = questsFor;
     exports.rollPeriods = rollPeriods;
     exports.metricDelta = metricDelta;
     exports.applyMatchToQuests = applyMatchToQuests;
     exports.statusOf = statusOf;
     exports.claim = claim;
-    const D = (id, metric, target, coins, xp, title) => ({ id, group: 'daily', metric, target, coins, xp, title });
-    const W = (id, metric, target, coins, xp, title, pack) => (Object.assign({ id, group: 'weekly', metric, target, coins, xp, title }, (pack ? { pack } : {})));
-    exports.DAILY_POOL = [
-        D('d_matches3', 'matches', 3, 60, 20, 'q.matches'),
-        D('d_win1', 'wins', 1, 50, 20, 'q.wins'),
-        D('d_goals3', 'goals', 3, 70, 25, 'q.goals'),
-        D('d_points12', 'points', 12, 70, 25, 'q.points'),
-        D('d_tackles5', 'tackles', 5, 60, 20, 'q.tackles'),
-        D('d_footy2', 'footyMatches', 2, 50, 15, 'q.footyMatches'),
-        D('d_hoops2', 'hoopsMatches', 2, 50, 15, 'q.hoopsMatches'),
-        D('d_three1', 'threes', 1, 60, 20, 'q.threes'),
+    const Q1 = (id, metric, target, coins, xp, title, pack) => (Object.assign({ id, group: 'one_time', metric, target, coins, xp, title }, (pack ? { pack } : {})));
+    exports.ONE_TIME_QUESTS = [
+        Q1('q1_first_match', 'matches', 1, 80, 30, 'q.matches'),
+        Q1('q1_first_win', 'wins', 1, 120, 50, 'q.wins'),
+        Q1('q1_footy_5', 'footyMatches', 5, 180, 75, 'q.footyMatches', 'footy'),
+        Q1('q1_hoops_5', 'hoopsMatches', 5, 180, 75, 'q.hoopsMatches', 'hoops'),
+        Q1('q1_goals_5', 'goals', 5, 150, 60, 'q.goals'),
+        Q1('q1_points_25', 'points', 25, 150, 60, 'q.points'),
+        Q1('q1_tackles_10', 'tackles', 10, 200, 80, 'q.tackles', 'footy'),
+        Q1('q1_threes_5', 'threes', 5, 220, 85, 'q.threes', 'hoops'),
+        Q1('q1_dunks_5', 'dunks', 5, 260, 100, 'q.dunks', 'hoops'),
+        Q1('q1_matches_15', 'matches', 15, 350, 140, 'q.matches', 'clash'),
+        Q1('q1_wins_10', 'wins', 10, 500, 200, 'q.wins', 'clash'),
+        Q1('q1_win_hard', 'winHard', 1, 400, 160, 'q.winHard', 'clash'),
     ];
-    exports.WEEKLY_POOL = [
-        W('w_matches12', 'matches', 12, 300, 120, 'q.matches', 'clash'),
-        W('w_wins6', 'wins', 6, 350, 140, 'q.wins', 'clash'),
-        W('w_goals15', 'goals', 15, 320, 120, 'q.goals', 'footy'),
-        W('w_points60', 'points', 60, 320, 120, 'q.points', 'hoops'),
-        W('w_tackles25', 'tackles', 25, 300, 110, 'q.tackles', 'footy'),
-        W('w_threes8', 'threes', 8, 330, 120, 'q.threes', 'hoops'),
-        W('w_dunks4', 'dunks', 4, 300, 110, 'q.dunks', 'hoops'),
-        W('w_hard1', 'winHard', 1, 400, 150, 'q.winHard', 'clash'),
-    ];
+    exports.DAILY_POOL = exports.ONE_TIME_QUESTS;
+    exports.WEEKLY_POOL = [];
     exports.SOCIAL = [
         { id: 's_channel', group: 'social', target: 1, coins: 200, xp: 50, title: 'q.social.channel', link: () => config_js_1.CONFIG.TELEGRAM_CHANNEL_URL },
         { id: 's_x', group: 'social', target: 1, coins: 200, xp: 50, title: 'q.social.x', link: () => config_js_1.CONFIG.X_URL },
@@ -14167,14 +14165,11 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
         const week = 1 + Math.round(((t.getTime() - firstThu.getTime()) / 86400000 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
         return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
     }
-    function msUntilNextDay(d = new Date()) {
-        const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0);
-        return n.getTime() - d.getTime();
+    function msUntilNextDay() {
+        return 0;
     }
-    function msUntilNextWeek(d = new Date()) {
-        const day = (d.getDay() + 6) % 7;
-        const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (7 - day), 0, 0, 0, 0);
-        return n.getTime() - d.getTime();
+    function msUntilNextWeek() {
+        return 0;
     }
     function hash(s) {
         let h = 2166136261;
@@ -14189,26 +14184,22 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
         scored.sort((a, b) => a.s - b.s);
         return scored.slice(0, n).map((x) => x.q);
     }
-    function activeDaily(d = new Date()) {
-        const k = dayKey(d);
-        const univ = exports.DAILY_POOL.filter((q) => q.metric === 'wins' || q.metric === 'tackles' || q.metric === 'matches');
-        const footy = exports.DAILY_POOL.filter((q) => q.metric === 'goals' || q.metric === 'footyMatches');
-        const hoops = exports.DAILY_POOL.filter((q) => q.metric === 'points' || q.metric === 'hoopsMatches' || q.metric === 'threes');
-        return [
-            pickFor(univ, k + '_u', 1)[0],
-            pickFor(footy, k + '_f', 1)[0],
-            pickFor(hoops, k + '_h', 1)[0],
-        ].filter(Boolean);
+    function activeOneTime() {
+        return exports.ONE_TIME_QUESTS.slice();
     }
-    function activeWeekly(d = new Date()) {
-        return pickFor(exports.WEEKLY_POOL, weekKey(d), 3);
+    function activeDaily() {
+        return exports.ONE_TIME_QUESTS.slice();
     }
-    function questsFor(group, d = new Date()) {
+    function activeWeekly() {
+        return [];
+    }
+    function questsFor(group) {
         switch (group) {
             case 'daily':
-                return activeDaily(d);
+            case 'one_time':
+                return exports.ONE_TIME_QUESTS;
             case 'weekly':
-                return activeWeekly(d);
+                return [];
             case 'social':
                 return exports.SOCIAL;
             case 'referral':
@@ -14217,28 +14208,8 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
                 return exports.EVENTS;
         }
     }
-    function rollPeriods(save, now = new Date()) {
-        const q = save.quests;
-        let changed = false;
-        const dk = dayKey(now);
-        if (q.dailyKey !== dk) {
-            for (const quest of exports.DAILY_POOL) {
-                delete q.progress[quest.id];
-                delete q.claimed[quest.id];
-            }
-            q.dailyKey = dk;
-            changed = true;
-        }
-        const wk = weekKey(now);
-        if (q.weeklyKey !== wk) {
-            for (const quest of exports.WEEKLY_POOL) {
-                delete q.progress[quest.id];
-                delete q.claimed[quest.id];
-            }
-            q.weeklyKey = wk;
-            changed = true;
-        }
-        return changed;
+    function rollPeriods() {
+        return false;
     }
     function metricDelta(m) {
         const isFooty = m.mode === 'footy';
@@ -14256,15 +14227,14 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
             winHard: m.winner === 0 && m.difficulty === 'hard' ? 1 : 0,
         };
     }
-    function applyMatchToQuests(save, m, now = new Date()) {
+    function applyMatchToQuests(save, m) {
         var _a;
-        rollPeriods(save, now);
         const delta = metricDelta(m);
-        for (const quest of [...activeDaily(now), ...activeWeekly(now)]) {
-            if (!quest.metric || save.quests.claimed[quest.id])
+        for (const quest of exports.ONE_TIME_QUESTS) {
+            if (!quest.metric || (save.quests.claimed && save.quests.claimed[quest.id]))
                 continue;
             const cur = (_a = save.quests.progress[quest.id]) !== null && _a !== void 0 ? _a : 0;
-            save.quests.progress[quest.id] = Math.min(quest.target, cur + delta[quest.metric]);
+            save.quests.progress[quest.id] = Math.min(quest.target, cur + (delta[quest.metric] || 0));
         }
     }
     function statusOf(save, q) {
@@ -14283,12 +14253,11 @@ define("core/quests", ["require", "exports", "services/config", "core/packs"], f
         }
         return ((_c = save.quests.progress[q.id]) !== null && _c !== void 0 ? _c : 0) >= q.target ? 'claimable' : 'progress';
     }
-    function claim(save, id, now = new Date()) {
-        const all = [...exports.DAILY_POOL, ...exports.WEEKLY_POOL, ...exports.SOCIAL, ...exports.REFERRAL, ...exports.EVENTS];
+    function claim(save, id) {
+        const all = [...exports.ONE_TIME_QUESTS, ...exports.SOCIAL, ...exports.REFERRAL, ...exports.EVENTS];
         const q = all.find((x) => x.id === id);
         if (!q)
             return 'unknown';
-        rollPeriods(save, now);
         if (save.quests.claimed[id])
             return 'already';
         if (statusOf(save, q) !== 'claimable')

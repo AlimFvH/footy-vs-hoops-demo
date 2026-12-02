@@ -154,20 +154,44 @@ const RECIPES = [
   }),
 
   // =========================================================================
-  // 2. TURF SLIDE TACKLES & GOALKEEPER SAVES (Real Grass Shear & Glove Catch)
+  // 2. TURF SLIDE TACKLES, FOOTBALL DISPOSSESSION & GOALKEEPER SAVES
   // =========================================================================
   ...[0, 1, 2, 3, 4, 5].map((vi) => {
     const rates = [1.00, 0.95, 1.05, 0.92, 1.03, 0.98];
     const targetFiles = vi === 0 ? ['slide_tackle.wav'] : [`variants/slide_v${vi}.wav`];
     return {
       files: targetFiles,
-      dur: 0.46, targetDb: -16.8, peakTarget: 0.80, ceil: 0.86, room: 0.06, roomType: 'stadium', lpCut: 6800,
+      dur: 0.42, targetDb: -17.5, peakTarget: 0.76, ceil: 0.84, room: 0.05, roomType: 'stadium', lpCut: 5600,
       layers: [
-        { key: 'grass_slide_4', gain: 1.18, rate: rates[vi], hp: 110, lp: 6400, trimStart: 'onset', maxDur: 0.42, fadeOut: 0.12 },
-        { key: 'grass_heavy', gain: 0.75, rate: rates[vi] * 0.96, hp: 60, lp: 2800, trimStart: 'onset', maxDur: 0.25 },
+        { key: 'grass_slide_1', gain: 1.08, rate: rates[vi], hp: 95, lp: 5200, trimStart: 'onset', maxDur: 0.38, fadeIn: 0.008, fadeOut: 0.14 },
+        { key: 'grass_step', gain: 0.72, rate: rates[vi] * 0.92, hp: 65, lp: 2600, trimStart: 'onset', maxDur: 0.16, fadeOut: 0.05 },
       ],
     };
   }),
+
+  // Crisp Football Cleat-on-Ball Steal / Tackle Dispossession (NO basketball slap)
+  ...[0, 1, 2].map((vi) => {
+    const rates = [1.00, 0.96, 1.05];
+    const targetFiles = vi === 0 ? ['tackle_steal_footy.wav'] : [`variants/tackle_steal_v${vi}.wav`];
+    return {
+      files: targetFiles,
+      dur: 0.24, targetDb: -15.8, peakTarget: 0.84, ceil: 0.88, isTransient: true, room: 0.06, roomType: 'stadium', lpCut: 7800,
+      layers: [
+        { key: 'soccer_quick_kick', gain: 0.92, rate: rates[vi] * 1.06, hp: 65, lp: 7400, trimStart: 'onset', maxDur: 0.16, fadeOut: 0.05 },
+        { key: 'grass_step', gain: 0.85, rate: rates[vi] * 0.94, hp: 70, lp: 3400, trimStart: 'onset', maxDur: 0.14, delay: 0.004, fadeOut: 0.05 },
+      ],
+    };
+  }),
+
+  // Subtle Natural Turf/Cleat Swish for Quick Poke / Tackle Miss (Zero synth noise fuzz)
+  ...[0, 1].map((vi) => ({
+    files: vi === 0 ? ['tackle_miss.wav'] : ['variants/tackle_miss_v1.wav'],
+    dur: 0.18, targetDb: -22.5, peakTarget: 0.44, ceil: 0.68, isTransient: true, room: 0.03, roomType: 'stadium', lpCut: 3200,
+    layers: [
+      { key: 'grass_step', gain: 0.68, rate: vi === 0 ? 1.06 : 0.96, hp: 110, lp: 2800, trimStart: 'onset', maxDur: 0.11, fadeIn: 0.005, fadeOut: 0.04 },
+      { key: 'fast_air_sweep', gain: 0.45, rate: vi === 0 ? 1.15 : 1.05, hp: 220, lp: 3000, trimStart: 'onset', maxDur: 0.15, fadeOut: 0.06 },
+    ],
+  })),
 
   // Goalkeeper Glove Save
   ...[0, 1, 2, 3].map((vi) => {
